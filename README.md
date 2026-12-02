@@ -1,6 +1,7 @@
 # 🤖 AI Chatbot Microservice & MLOps Infrastructure Platform
 
-[![CI/CD Pipeline](https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/ci.yaml/badge.svg)](https://github.com/HaniffKamal/ai-chatbot-devops/actions)
+[![CI](https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/ci.yaml/badge.svg)](https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/ci.yaml)
+[![CD](https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/deploy.yaml/badge.svg)](https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/deploy.yaml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?style=flat&logo=docker&logoColor=white)](https://www.docker.com)
 [![Ollama](https://img.shields.io/badge/Ollama-NVIDIA_GPU-black?style=flat&logo=ollama&logoColor=white)](https://ollama.ai)

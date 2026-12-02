@@ -12,7 +12,8 @@
 
 ## DevOps & Containerization
 - **Docker & Docker Compose:** Multi-stage minimal builds (`python:slim`, `alpine`), non-root container security (`appuser:10001`), persistent volumes, internal bridge networks, health checks.
-- **CI/CD Pipelines:** GitHub Actions for automated linting, test suites, Docker image building, and SSH-based zero-downtime deployment.
+- **CI/CD Pipelines:** GitHub Actions for automated linting, test suites, and Docker image
+  building, plus CD that deploys over AWS Systems Manager with GitHub OIDC and ephemeral SSH keys.
 - **Web & Reverse Proxy:** Nginx configuration, reverse proxying, SSL/TLS termination, CORS management, custom security headers, rate limiting.
 
 ## AI, LLM & MLOps

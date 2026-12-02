@@ -43,8 +43,6 @@ tf-apply: ## Terraform apply
 	terraform -chdir=terraform apply
 
 tf-destroy: ## Destroy ALL Terraform resources (deletes EC2 + EBS data)
-	@read -p "This deletes the EC2 instance and its disk. Type 'yes' to continue: " ans; \
-	[ "$$ans" = "yes" ] || { echo "aborted"; exit 1; }
 	terraform -chdir=terraform destroy
 
 tf-output:
