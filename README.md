@@ -93,7 +93,7 @@ This repository operates as an **independent, embeddable AI microservice**. It i
 
 * **Prometheus:** Scrapes itself, the host-installed node_exporter, and the backend `/metrics` (15s interval), with a 5 GB TSDB cap.
 * **node_exporter:** Host system metrics (CPU, memory, disk, network) installed by Ansible.
-* **Grafana:** Public via `grafana.haniffkamal.my` (login required) or SSM; datasource and dashboards are built manually, then exported as JSON into `monitoring/dashboards/`.
+* **Grafana:** Public via `grafana.haniffkamal.my` (login required) or SSM; the Prometheus datasource and the `Chatbot Overview` dashboard are created from `monitoring/dashboards/*.json` by `monitoring.yaml`.
 * **Backend `/metrics`:** FastAPI instrumented (request count, latency, status) plus a `chatbot_rag_indexed_chunks` gauge; scraped over the VPC private IP.
 
 ---

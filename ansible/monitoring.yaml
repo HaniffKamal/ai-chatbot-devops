@@ -4,8 +4,8 @@
 # Target: AWS EC2 Instance (Ubuntu 26.04 LTS)
 # Connection: SSH tunneled over AWS SSM Session Manager (Rule 1.2: Zero Port 22)
 # Stack: separate Compose project in /opt/monitoring (independent lifecycle).
-# Dashboards: none provisioned — built manually in the Grafana UI and exported
-# to monitoring/dashboards/*.json.
+# Dashboards: JSON in monitoring/dashboards/ is imported through the Grafana API
+# (idempotent, overwrite=true). The Prometheus datasource is created on first run.
 # ==============================================================================
 
 - name: Deploy monitoring stack (Prometheus + Grafana) and node_exporter
@@ -74,6 +74,15 @@
         group: ubuntu
         mode: "0644"
 
+    - name: Render the monitoring environment file (Grafana admin password)
+      ansible.builtin.copy:
+        content: "GRAFANA_ADMIN_PASSWORD={{ grafana_admin_password }}\n"
+        dest: "{{ monitoring_directory }}/.env"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+      no_log: true
+
     - name: Start monitoring stack
       community.docker.docker_compose_v2:
         project_src: "{{ monitoring_directory }}"
@@ -98,9 +107,21 @@
       delay: 5
       until: grafana_health.status == 200
 
-    # Dashboards are imported through the API so the repo is the source of truth.
-    # Re-running is safe: the dashboard UID is stable, so an existing one is updated.
-    - name: Create Prometheus datasource (first run only)
+    # Datasource must exist before the dashboard is imported: the JSON pins
+    # uid "prometheus", which this task guarantees.
+    # Grafana 13 removed the numeric-id routes (PUT /api/datasources/<id> -> 404),
+    # so everything below uses /api/datasources/uid/<uid>.
+    - name: Look up the Prometheus datasource by uid
+      uri:
+        url: "http://127.0.0.1:3000/api/datasources/uid/prometheus"
+        user: admin
+        password: "{{ grafana_admin_password }}"
+        force_basic_auth: true
+        status_code: [200, 404]
+      register: grafana_ds_lookup
+      no_log: true
+
+    - name: Create the Prometheus datasource
       uri:
         url: "http://127.0.0.1:3000/api/datasources"
         method: POST
@@ -117,7 +138,29 @@
           isDefault: true
           jsonData:
             timeInterval: 15s
-        status_code: [200, 409]   # 409 = already exists
+        status_code: [200, 201]
+      when: grafana_ds_lookup.status == 404
+      no_log: true
+
+    - name: Update the Prometheus datasource
+      uri:
+        url: "http://127.0.0.1:3000/api/datasources/uid/prometheus"
+        method: PUT
+        user: admin
+        password: "{{ grafana_admin_password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          name: Prometheus
+          uid: prometheus
+          type: prometheus
+          access: proxy
+          url: http://prometheus:9090
+          isDefault: true
+          jsonData:
+            timeInterval: 15s
+        status_code: [200]
+      when: grafana_ds_lookup.status == 200
       no_log: true
 
     - name: Import dashboards from monitoring/dashboards

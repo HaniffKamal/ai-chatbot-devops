@@ -32,6 +32,12 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
+    # Applied only on the first start with an empty grafana-data volume. After
+    # that the password hash in grafana.db wins, so changing this value later
+    # requires `grafana cli admin reset-admin-password` on the host.
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
     volumes:
       - grafana-data:/var/lib/grafana
     deploy:
