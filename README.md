@@ -164,7 +164,8 @@ ai-chatbot-devops/
 │   └── inventory.ini           # Target host (rendered by Terraform)
 ├── monitoring/
 │   ├── compose.yaml            # Prometheus + Grafana (separate Compose project)
-│   └── prometheus.yaml.j2      # Scrape config template (host private IP rendered by Ansible)
+│   ├── prometheus.yaml.j2      # Scrape config template (host private IP rendered by Ansible)
+│   └── dashboards/*.json       # Dashboard definitions imported by monitoring.yaml
 ├── scripts/
 │   ├── inspect_db.py           # ChromaDB inspector & semantic search CLI
 │   ├── test_rate_limit.sh      # Verifies Nginx returns 429 past the burst
@@ -360,6 +361,18 @@ aws ssm start-session --target <instance-id> \
 
 Add the Prometheus datasource `http://prometheus:9090` in Grafana, build
 dashboards in the UI, then export them to `monitoring/dashboards/<name>.json`.
+
+`monitoring/dashboards/*.json` is imported automatically by `monitoring.yaml`
+(via the Grafana HTTP API, `overwrite: true`), and the Prometheus datasource is
+created on first run — so `make monitoring` is enough to get the
+`Chatbot Overview` dashboard. The admin password is read from SSM
+(`/chatbot/grafana-admin-password`); create it once:
+
+```bash
+aws ssm put-parameter --name /chatbot/grafana-admin-password \
+  --type SecureString --value '<YOUR_GRAFANA_PASSWORD>' \
+  --region ap-southeast-1 --overwrite
+```
 
 Shortcut: `make grafana` and `make prometheus` run the port-forward commands for you.
 
