@@ -81,10 +81,10 @@ groups:
               type: threshold
         noDataState: OK
         execErrState: Error
-        for: 5m
+        for: 1m
         annotations:
           summary: Chatbot backend is not being scraped
-          description: up{job="backend"} has been 0 for 5 minutes. The backend container is down, or Prometheus cannot reach host:8000.
+          description: up{job="backend"} has been 0 for 1 minute. The backend container is down, or Prometheus cannot reach host:8000.
         labels:
           severity: critical
           service: chatbot
@@ -150,10 +150,10 @@ groups:
               type: threshold
         noDataState: NoData
         execErrState: Error
-        for: 10m
+        for: 2m
         annotations:
           summary: RAG index is empty — answers are ungrounded
-          description: chatbot_rag_indexed_chunks has been 0 for 10 minutes. Ingestion or the ONNX model cache probably failed; check /health on the backend.
+          description: chatbot_rag_indexed_chunks has been 0 for 2 minutes. Ingestion or the ONNX model cache probably failed; check /health on the backend.
         labels:
           severity: warning
           service: chatbot
@@ -219,10 +219,10 @@ groups:
               type: threshold
         noDataState: OK
         execErrState: Error
-        for: 5m
+        for: 2m
         annotations:
           summary: Host metrics are unavailable
-          description: up{job="node"} has been 0 for 5 minutes. node_exporter on the EC2 host is not responding.
+          description: up{job="node"} has been 0 for 2 minutes. node_exporter on the EC2 host is not responding.
         labels:
           severity: warning
           service: host
