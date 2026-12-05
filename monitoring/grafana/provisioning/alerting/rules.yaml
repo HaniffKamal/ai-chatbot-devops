@@ -4,13 +4,16 @@
 # Loaded from /etc/grafana/provisioning/alerting/ at Grafana startup.
 # Delivery is configured in contact-points.yaml (contact point + root policy);
 # these rules carry no receiver reference, so routing stays in one place.
+#
+# Field layout mirrors Grafana's UI export (Alerting > Alert rules > Export),
+# so a rule edited in the UI and exported produces a reviewable diff here.
 # ==============================================================================
 
 apiVersion: 1
-
 groups:
   - orgId: 1
     name: chatbot
+    folder: General
     interval: 1m
     rules:
       - uid: backend-down
@@ -18,105 +21,204 @@ groups:
         condition: C
         data:
           - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
+            queryType: ""
+            relativeTimeRange:
+              from: 600
+              to: 0
             datasourceUid: prometheus
             model:
-              refId: A
-              instant: true
+              datasource:
+                type: prometheus
+                uid: prometheus
+              editorMode: code
               expr: up{job="backend"}
+              instant: true
+              legendFormat: __auto
+              range: false
+              refId: A
           - refId: B
+            queryType: ""
+            relativeTimeRange:
+              from: 0
+              to: 0
             datasourceUid: __expr__
             model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              hide: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
               refId: B
               type: reduce
-              expression: A
-              reducer: last
           - refId: C
+            queryType: ""
+            relativeTimeRange:
+              from: 0
+              to: 0
             datasourceUid: __expr__
             model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              hide: false
+              intervalMs: 1000
+              maxDataPoints: 43200
               refId: C
               type: threshold
-              expression: B
-              conditions:
-                - evaluator: { type: lt, params: [1] }
         noDataState: OK
         execErrState: Error
         for: 5m
+        annotations:
+          summary: Chatbot backend is not being scraped
+          description: up{job="backend"} has been 0 for 5 minutes. The backend container is down, or Prometheus cannot reach host:8000.
         labels:
           severity: critical
           service: chatbot
-        annotations:
-          summary: "Chatbot backend is not being scraped"
-          description: "up{job=\"backend\"} has been 0 for 5 minutes. The backend container is down, or Prometheus cannot reach host:8000."
+        isPaused: false
 
       - uid: rag-index-empty
         title: RAG index is empty
         condition: C
         data:
           - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
+            queryType: ""
+            relativeTimeRange:
+              from: 600
+              to: 0
             datasourceUid: prometheus
             model:
-              refId: A
-              instant: true
+              datasource:
+                type: prometheus
+                uid: prometheus
+              editorMode: code
               expr: chatbot_rag_indexed_chunks
+              instant: true
+              legendFormat: __auto
+              range: false
+              refId: A
           - refId: B
+            queryType: ""
+            relativeTimeRange:
+              from: 0
+              to: 0
             datasourceUid: __expr__
             model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              hide: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
               refId: B
               type: reduce
-              expression: A
-              reducer: last
           - refId: C
+            queryType: ""
+            relativeTimeRange:
+              from: 0
+              to: 0
             datasourceUid: __expr__
             model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              hide: false
+              intervalMs: 1000
+              maxDataPoints: 43200
               refId: C
               type: threshold
-              expression: B
-              conditions:
-                - evaluator: { type: lt, params: [1] }
         noDataState: NoData
         execErrState: Error
         for: 10m
+        annotations:
+          summary: RAG index is empty — answers are ungrounded
+          description: chatbot_rag_indexed_chunks has been 0 for 10 minutes. Ingestion or the ONNX model cache probably failed; check /health on the backend.
         labels:
           severity: warning
           service: chatbot
-        annotations:
-          summary: "RAG index is empty — answers are ungrounded"
-          description: "chatbot_rag_indexed_chunks has been 0 for 10 minutes. Ingestion or the ONNX model cache probably failed; check /health on the backend."
+        isPaused: false
 
       - uid: host-down
         title: Host node_exporter is down
         condition: C
         data:
           - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
+            queryType: ""
+            relativeTimeRange:
+              from: 600
+              to: 0
             datasourceUid: prometheus
             model:
-              refId: A
-              instant: true
+              datasource:
+                type: prometheus
+                uid: prometheus
+              editorMode: code
               expr: up{job="node"}
+              instant: true
+              legendFormat: __auto
+              range: false
+              refId: A
           - refId: B
+            queryType: ""
+            relativeTimeRange:
+              from: 0
+              to: 0
             datasourceUid: __expr__
             model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              hide: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
               refId: B
               type: reduce
-              expression: A
-              reducer: last
           - refId: C
+            queryType: ""
+            relativeTimeRange:
+              from: 0
+              to: 0
             datasourceUid: __expr__
             model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              hide: false
+              intervalMs: 1000
+              maxDataPoints: 43200
               refId: C
               type: threshold
-              expression: B
-              conditions:
-                - evaluator: { type: lt, params: [1] }
         noDataState: OK
         execErrState: Error
         for: 5m
+        annotations:
+          summary: Host metrics are unavailable
+          description: up{job="node"} has been 0 for 5 minutes. node_exporter on the EC2 host is not responding.
         labels:
           severity: warning
           service: host
-        annotations:
-          summary: "Host metrics are unavailable"
-          description: "up{job=\"node\"} has been 0 for 5 minutes. node_exporter on the EC2 host is not responding."
+        isPaused: false
