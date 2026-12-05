@@ -7,13 +7,18 @@
 #
 # Field layout mirrors Grafana's UI export (Alerting > Alert rules > Export),
 # so a rule edited in the UI and exported produces a reviewable diff here.
+#
+# `folder` is REQUIRED (empty fails with "rule group has no folder set") and
+# must not be the virtual "General" folder: Grafana looks it up by title, and
+# on miss it creates it, which collides with the built-in General folder and
+# aborts startup. A normal name is created on first run and reused after.
 # ==============================================================================
 
 apiVersion: 1
 groups:
   - orgId: 1
     name: chatbot
-    folder: General
+    folder: Chatbot
     interval: 1m
     rules:
       - uid: backend-down
