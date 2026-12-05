@@ -148,7 +148,10 @@ groups:
               maxDataPoints: 43200
               refId: C
               type: threshold
-        noDataState: NoData
+        # OK, not NoData: this series disappears whenever the backend is
+        # unscrapeable, which backend-down already alerts on. NoData here
+        # produced a second "DatasourceNoData" message per outage.
+        noDataState: OK
         execErrState: Error
         for: 2m
         annotations:
