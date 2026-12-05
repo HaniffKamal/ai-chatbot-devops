@@ -14,3 +14,7 @@ instance_type       = "m7i-flex.large"
 root_volume_size    = 30
 auto_stop_cron      = "cron(0 14 * * ? *)"
 ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+
+# Dedicated monitoring host (always on; excluded from the auto-stop Lambda)
+monitoring_instance_type    = "c7i-flex.large"
+monitoring_root_volume_size = 20

@@ -3,10 +3,21 @@
 # ==============================================================================
 # Rendered dynamically by Terraform's templatefile() engine.
 # Do NOT edit the generated output directly; modify this template instead.
+#
+# Two groups:
+#   [chatbot]    app host      -> playbook.yaml, deploy.yaml
+#   [monitoring] monitoring host -> monitoring.yaml (also needs app_private_ip)
 # ==============================================================================
 
 [chatbot]
-${instance_id}
+${app_instance_id}
+
+[monitoring]
+${monitoring_instance_id}
 
 [chatbot:vars]
 ansible_user=${ssh_user}
+
+[monitoring:vars]
+ansible_user=${ssh_user}
+app_private_ip=${app_private_ip}

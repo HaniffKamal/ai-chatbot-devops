@@ -50,6 +50,18 @@ variable "auto_stop_cron" {
   default     = "cron(0 14 * * ? *)" # Daily at 14:00 UTC (22:00 MYT)
 }
 
+variable "monitoring_instance_type" {
+  description = "EC2 instance type for the dedicated monitoring host (prometheus + grafana + cloudflared)"
+  type        = string
+  default     = "c7i-flex.large" # 2 vCPU, 4 GiB — free-tier eligible
+}
+
+variable "monitoring_root_volume_size" {
+  description = "Size of the monitoring host root EBS gp3 volume in GB"
+  type        = number
+  default     = 20
+}
+
 variable "ssh_public_key_path" {
   description = "Path to the local SSH public key for SSM-tunneled authentication (Rule 1.2)"
   type        = string

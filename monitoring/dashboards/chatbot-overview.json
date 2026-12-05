@@ -44,7 +44,7 @@
             "mode": "absolute",
             "steps": [
               { "color": "red", "value": null },
-              { "color": "green", "value": 3 }
+              { "color": "green", "value": 4 }
             ]
           },
           "mappings": []

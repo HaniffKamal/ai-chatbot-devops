@@ -1,15 +1,17 @@
 # ==============================================================================
-# Ansible Playbook: Monitoring Stack (Prometheus + Grafana + node_exporter)
+# Ansible Playbook: Monitoring Host (Prometheus + Grafana + node_exporter)
 # ==============================================================================
-# Target: AWS EC2 Instance (Ubuntu 26.04 LTS)
+# Target: the DEDICATED monitoring EC2 (Ubuntu 26.04 LTS)
 # Connection: SSH tunneled over AWS SSM Session Manager (Rule 1.2: Zero Port 22)
 # Stack: separate Compose project in /opt/monitoring (independent lifecycle).
+# The app security group admits this host's SG on 9100/8000 for scraping;
+# `app_private_ip` comes from the [monitoring:vars] inventory group.
 # Dashboards: JSON in monitoring/dashboards/ is imported through the Grafana API
 # (idempotent, overwrite=true). The Prometheus datasource is created on first run.
 # ==============================================================================
 
 - name: Deploy monitoring stack (Prometheus + Grafana) and node_exporter
-  hosts: chatbot
+  hosts: monitoring
   become: true
   gather_facts: true
 
@@ -22,9 +24,18 @@
     grafana_admin_password_ssm_parameter: "/chatbot/grafana-admin-password"
     # Discord incoming-webhook URL for alert delivery (SecureString).
     discord_webhook_ssm_parameter: "/chatbot/discord-webhook-url"
+    # Second, dedicated tunnel: grafana.haniffkamal.my -> grafana:3000.
+    monitoring_tunnel_token_ssm_parameter: "/chatbot/monitoring-tunnel-token"
     aws_region: "ap-southeast-1"
 
   roles:
+    # Docker Engine + Compose plugin (geerlingguy.docker v8.0.1). The monitoring
+    # host is a separate instance and does not get playbook.yaml, so the role
+    # has to run here too. Idempotent: a re-run reports changed=0.
+    - role: geerlingguy.docker
+      vars:
+        docker_users:
+          - ubuntu
     - role: prometheus.prometheus.node_exporter
       vars:
         node_exporter_version: "1.12.1"
@@ -42,11 +53,24 @@
       run_once: true
       no_log: true
 
+    - name: Read monitoring tunnel token from SSM
+      set_fact:
+        monitoring_tunnel_token: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ monitoring_tunnel_token_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
+      run_once: true
+      no_log: true
+
     - name: Validate the Discord webhook URL
       assert:
         that:
           - discord_webhook_url.startswith('https://discord.com/api/webhooks/')
         fail_msg: "{{ discord_webhook_ssm_parameter }} must hold a Discord incoming webhook URL"
+      no_log: true
+
+    - name: Validate the monitoring tunnel token
+      assert:
+        that:
+          - monitoring_tunnel_token | length > 20
+        fail_msg: "{{ monitoring_tunnel_token_ssm_parameter }} must hold the monitoring tunnel token"
       no_log: true
 
     - name: Create monitoring directory
@@ -97,13 +121,22 @@
         group: ubuntu
         mode: "0644"
 
-    - name: Render Prometheus configuration (private IP of this host)
+    - name: Render Prometheus configuration (app host private IP from inventory)
       template:
         src: "../monitoring/prometheus.yaml.j2"
         dest: "{{ monitoring_directory }}/prometheus.yaml"
         owner: ubuntu
         group: ubuntu
         mode: "0644"
+
+    - name: Render the monitoring tunnel token env file
+      ansible.builtin.copy:
+        content: "TUNNEL_TOKEN={{ monitoring_tunnel_token }}\n"
+        dest: "{{ monitoring_directory }}/cloudflared.env"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+      no_log: true
 
     - name: Render the monitoring environment file (Grafana password, Discord webhook)
       ansible.builtin.copy:
