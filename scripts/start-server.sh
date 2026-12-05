@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Start the EC2 instance and wait until SSM reports it Online.
+# Start an EC2 instance and wait until SSM reports it Online.
+# Usage: start-server.sh [terraform-output-name]
+#   default ec2_instance_id          -> app host (the chatbot stack)
+#   monitoring_instance_id           -> dedicated monitoring host
 # Prints the instance ID and region; exits non-zero if SSM never registers.
 # ==============================================================================
 
@@ -8,7 +11,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-instance_id=$(terraform -chdir=terraform output -raw ec2_instance_id)
+output_name="${1:-ec2_instance_id}"
+instance_id=$(terraform -chdir=terraform output -raw "${output_name}")
 region=$(terraform -chdir=terraform output -raw aws_region)
 
 echo "Starting ${instance_id} (${region})..."

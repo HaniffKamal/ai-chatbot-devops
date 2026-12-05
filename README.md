@@ -25,49 +25,39 @@ This repository operates as an **independent, embeddable AI microservice**. It i
                     └───────────────────┬────────────────────┘
                                         │ HTTPS / REST API
                                         ▼
-                    ┌──────────────────────────────────────────────┐
-                    │             CLOUDFLARE EDGE                  │
-                    │  • DNS: chatbot.haniffkamal.my (CNAME)       │
-                    │  • Tunnel: outbound-only, zero open ports    │
-                    │  • DDoS mitigation & edge TLS                │
-                    └───────────────────┬──────────────────────────┘
-                                        │ QUIC/HTTP2 (EC2 dials out)
-                                        ▼
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                 AWS CUSTOM VPC (ISOLATED)                              │
-│  ┌──────────────────────────────────────────────────────────────────────────────────┐  │
-│  │                     Public Subnet + Internet Gateway                              │  │
-│  │  ┌────────────────────────────────────────────────────────────────────────────┐  │  │
-│  │  │           Amazon EC2: m7i-flex.large (2 vCPU, 8 GiB RAM, On-Demand)        │  │  │
-│  │  │                                                                            │  │  │
-│  │  │  ┌──────────────────────── Docker Compose Runtime ──────────────────────┐  │  │  │
-│  │  │  │                                                                      │  │  │  │
-│  │  │  │   ┌──────────────┐     ┌──────────────┐     ┌─────────────────────┐  │  │  │  │
-│  │  │  │   │ Nginx Proxy  │────▶│ FastAPI API  │────▶│   Ollama Engine     │  │  │  │  │
-│  │  │  │   │ (Port 8080)  │     │ (Port 8000)  │     │   (Port 11434)      │  │  │  │  │
-│  │  │  │   │ Web Client + │     │ Async Pool + │     │   Llama 3.1 / 3.2   │  │  │  │  │
-│  │  │  │   │ Reverse Prox │     │ Embedded RAG │     │ (Local GPU / CPU)   │  │  │  │  │
-│  │  │  │   └──────────────┘     └──────┬───────┘     └──────────┬──────────┘  │  │  │  │
-│  │  │  │                               │                        │             │  │  │  │
-│  │  │  │                          /metrics                      │ Fallback    │  │  │  │
-│  │  │  │                               ▼                        ▼             │  │  │  │
-│  │  │  │   ┌──────────────┐     ┌──────────────┐     ┌─────────────────────┐  │  │  │  │
-│  │  │  │   │ Grafana UI   │◀────│  Prometheus  │     │      Groq Cloud     │  │  │  │  │
-│  │  │  │   │ (Port 3000)  │     │ (Port 9090)  │     │ (llama-3.1-8b API)  │  │  │  │  │
-│  │  │  │   └──────────────┘     └──────────────┘     └─────────────────────┘  │  │  │  │
-│  │  │  │                                                                      │  │  │  │
-│  │  │  └──────────────────────────────────────────────────────────────────────┘  │  │  │
-│  │  └────────────────────────────────────────────────────────────────────────────┘  │  │
-│  └──────────────────────────────────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────────────────────────────────────┘
+        ┌───────────────────────────────────────────────────────┐
+        │                   CLOUDFLARE EDGE                     │
+        │  • chatbot.haniffkamal.my  → tunnel A                 │
+        │  • grafana.haniffkamal.my  → tunnel B                 │
+        │  • Outbound-only tunnels, zero open ports, edge TLS   │
+        └──────────┬─────────────────────────────┬──────────────┘
+                   │ tunnel A                    │ tunnel B
+                   ▼                             ▼
+┌──────────────────────────────────┐  ┌──────────────────────────────────┐
+│ AWS VPC — public subnet + IGW    │  │                                  │
+│                                  │  │                                  │
+│ ┌──────────────────────────────┐ │  │ ┌──────────────────────────────┐ │
+│ │ EC2 m7i-flex.large — APP     │ │  │ │ EC2 t3.medium — MONITORING   │ │
+│ │ SG web-sg: no CIDR ingress   │ │  │ │ SG monitoring-sg: zero       │ │
+│ │                              │ │  │ │ ingress                      │ │
+│ │  Nginx :8080 → FastAPI :8000 │◀┼──┼─┤  Prometheus :9090 (loopback) │ │
+│ │  node_exporter      :9100    │◀┼──┼─┤  Grafana    :3000            │ │
+│ │  cloudflared (tunnel A)      │ │  │ │  cloudflared (tunnel B)      │ │
+│ │                              │ │  │ │  node_exporter      :9100    │ │
+│ └──────────────────────────────┘ │  │ └──────────────────────────────┘ │
+│   scrapes :9100 and :8000 allowed│  │                                  │
+│   only from monitoring-sg        │  │                                  │
+└──────────────────────────────────┘  └──────────────────────────────────┘
 ```
 
-> **Production note:** the EC2 stack runs **cloudflared + Nginx + FastAPI**, plus a separate
-> monitoring Compose project (`/opt/monitoring`) with Prometheus + Grafana. Ingress is a
-> Cloudflare Tunnel, so the Security Group has no inbound rules. Ollama is a
-> local-development profile; production uses the Groq API (`openai/gpt-oss-20b`) because the
-> host is CPU-only with 8 GiB RAM. Monitoring UIs are loopback-only and reached via SSM
-> port forwarding.
+> **Two hosts, on purpose.** The app host is stopped nightly by the cost-saver Lambda and
+> manually with `make stop`; the monitoring host runs 24/7 so Prometheus and Grafana stay
+> available while the app is down. Scraping crosses the VPC using **security-group-to-security-group**
+> rules on `9100` and `8000` — never a CIDR — and the app SG keeps zero public ingress.
+> Each host has its **own Cloudflare Tunnel**, so either can go down independently.
+> Ollama is a local-development profile; production uses the Groq API
+> (`openai/gpt-oss-20b`) because the app host is CPU-only with 8 GiB RAM.
+> Monitoring UIs are also reachable via SSM port forwarding.
 
 ---
 
@@ -87,15 +77,16 @@ This repository operates as an **independent, embeddable AI microservice**. It i
 ### 3. ⚙️ Idempotent Infrastructure as Code (IaC)
 * **Terraform:** Official `terraform-aws-modules` for VPC, security group, IAM, Lambda, EventBridge, and EC2; direct resources only where no module fits (Cloudflare tunnel is manual/out-of-band).
 * **Ansible:** Docker Engine + Compose plugin via the pinned `geerlingguy.docker` Galaxy role; node_exporter via `prometheus.prometheus`; idempotent host directories and rendered production `.env`.
-* **Cost Optimization:** EC2 runs on-demand and is stopped nightly by the EventBridge + Lambda FinOps job. No NAT Gateway and no idle Elastic IP, keeping monthly infrastructure costs at **$0.00**.
+* **Cost Optimization:** The app EC2 runs on-demand and is stopped nightly by the EventBridge + Lambda FinOps job. No NAT Gateway and no idle Elastic IP. The only standing cost is the dedicated monitoring host (`t3.medium`, ~$30/month), deliberately always-on so Grafana survives the app being stopped.
+* **Two-Host Split:** The app host and a dedicated monitoring host live in the same VPC. Cross-host scraping uses **security-group-to-security-group** ingress on `9100`/`8000` — no CIDR rule and no public ingress. Each host runs its own Cloudflare Tunnel connector.
 
 ### 4. 📊 Observability Stack
 
-* **Prometheus:** Scrapes itself, the host-installed node_exporter, and the backend `/metrics` (15s interval), with a 5 GB TSDB cap.
-* **node_exporter:** Host system metrics (CPU, memory, disk, network) installed by Ansible.
-* **Grafana:** Public via `grafana.haniffkamal.my` (login required) or SSM; the Prometheus datasource and the `Chatbot Overview` dashboard are created from `monitoring/dashboards/*.json` by `monitoring.yaml`.
+* **Prometheus:** Runs on the dedicated monitoring host. Scrapes itself, its own node_exporter, the app host's node_exporter, and the backend `/metrics` (15s interval), with a 5 GB TSDB cap.
+* **node_exporter:** Host system metrics (CPU, memory, disk, network) installed by Ansible on **both** hosts.
+* **Grafana:** Runs on the monitoring host; public via `grafana.haniffkamal.my` (login required) through its own tunnel, or SSM. The Prometheus datasource and the `Chatbot Overview` dashboard are created from `monitoring/dashboards/*.json` by `monitoring.yaml`.
 * **Backend `/metrics`:** FastAPI instrumented (request count, latency, status) plus a `chatbot_rag_indexed_chunks` gauge; scraped over the VPC private IP.
-* **Alerts:** provisioned from `monitoring/grafana/provisioning/alerting/rules.yaml` — backend target down, RAG index empty, host node_exporter down. A contact point (email/Slack) is configured in the UI.
+* **Alerts:** provisioned from `monitoring/grafana/provisioning/alerting/rules.yaml` — backend target down, RAG index empty, host node_exporter down — delivered to Discord via a provisioned contact point and root notification policy.
 
 ---
 
@@ -108,9 +99,9 @@ This repository operates as an **independent, embeddable AI microservice**. It i
 | **Backend API** | FastAPI (`python:3.10-slim`) | Async HTTP connection pooling, RAG orchestration |
 | **LLM Engine (local)** | Ollama (`llama3.2:1b`) | GPU-accelerated private inference during local development |
 | **LLM Engine (prod)** | Groq Cloud LPU (`openai/gpt-oss-20b`) | CPU-free inference on EC2; no Ollama container |
-| **Edge Ingress** | Cloudflare Tunnel (`cloudflared` 2026.10.3) | Outbound-only connector; origin exposes no inbound ports |
+| **Edge Ingress** | Cloudflare Tunnel (`cloudflared`, 2 connectors) | Outbound-only connectors; origins expose no inbound ports |
 | **Vector Store** | ChromaDB (Embedded) | In-process vector database for resume context search |
-| **Infrastructure** | Terraform | VPC, SG, IAM, EC2, Lambda, EventBridge (official modules) |
+| **Infrastructure** | Terraform | VPC, SG (incl. SG-to-SG), IAM, 2× EC2, Lambda, EventBridge (official modules) |
 | **Configuration** | Ansible | Host setup (Docker Galaxy role), secrets, deploys, monitoring |
 | **CI/CD** | GitHub Actions | Automated linting, formatting, testing, and image publishing |
 | **Metrics** | Prometheus, Grafana, node_exporter | Host and system telemetry |
@@ -148,32 +139,33 @@ ai-chatbot-devops/
 │   ├── provider.tf             # AWS provider and version constraints
 │   ├── backend.tf              # S3 remote state (encrypted, versioned)
 │   ├── vpc.tf                  # VPC, public subnet, IGW, route table
-│   ├── security_groups.tf      # Zero ingress rules; tunnel is outbound-only
-│   ├── ec2.tf                  # EC2 module: m7i-flex.large, gp3 root, SSM profile
+│   ├── security_groups.tf      # web-sg + monitoring-sg, SG-to-SG scrape rules
+│   ├── ec2.tf                  # App EC2 module: m7i-flex.large, gp3 root, SSM profile
 │   ├── iam.tf                  # SSM role/profile + Lambda inline permissions
-│   ├── cost_saver.tf           # EventBridge + Lambda auto-stop
+│   ├── cost_saver.tf           # EventBridge + Lambda auto-stop (app host only)
+│   ├── monitoring.tf           # Dedicated always-on monitoring EC2
 │   ├── github_oidc.tf          # GitHub OIDC deploy role + instance-id parameter
-│   ├── inventory.tf            # Renders ansible/inventory.ini
-│   ├── userdata.sh             # First-boot SSM Agent bootstrap
+│   ├── inventory.tf            # Renders ansible/inventory.ini (two groups)
+│   ├── userdata.sh             # First-boot SSM Agent bootstrap (both hosts)
 │   ├── variables.tf            # Configurable AWS inputs
-│   ├── outputs.tf              # EC2 ID/IPs and SSM connect command
+│   ├── outputs.tf              # Both instance IDs/IPs and SSM connect command
 │   └── terraform.tfvars.example
 ├── ansible/
 │   ├── playbook.yaml           # Host setup: base packages, Docker role, app directories
 │   ├── deploy.yaml             # Release: render .env, pull image, restart, health gate
-│   ├── monitoring.yaml         # Monitoring stack + node_exporter
-│   └── inventory.ini           # Target host (rendered by Terraform)
+│   ├── monitoring.yaml         # Monitoring host: Prometheus + Grafana + tunnel + node_exporter
+│   └── inventory.ini           # [chatbot] + [monitoring] (rendered by Terraform)
 ├── monitoring/
-│   ├── compose.yaml            # Prometheus + Grafana (separate Compose project)
-│   ├── prometheus.yaml.j2      # Scrape config template (host private IP rendered by Ansible)
+│   ├── compose.yaml            # Prometheus + Grafana + tunnel connector
+│   ├── prometheus.yaml.j2      # Scrape config: app host IP from inventory + own IP
 │   ├── dashboards/*.json       # Dashboard definitions imported by monitoring.yaml
-│   └── grafana/provisioning/   # Alert rules (loaded from Git at Grafana startup)
-│       └── alerting/rules.yaml
+│   └── grafana/provisioning/   # Alert rules + Discord contact point (from Git)
+│       └── alerting/*.yaml
 ├── scripts/
 │   ├── inspect_db.py           # ChromaDB inspector & semantic search CLI
 │   ├── test_rate_limit.sh      # Verifies Nginx returns 429 past the burst
-│   ├── start-server.sh         # Start EC2 and wait for SSM Online
-│   └── stop-server.sh          # Stop EC2 (EBS data persists)
+│   ├── start-server.sh         # Start app or monitoring host, wait for SSM Online
+│   └── stop-server.sh          # Stop app or monitoring host (EBS data persists)
 ├── Makefile                    # Dev, Terraform, Ansible, monitoring shortcuts
 ├── docker-compose.yaml         # Core service definitions (Frontend, Backend, Ollama profile)
 ├── docker-compose.dev.yaml     # Local dev overrides (NVIDIA GPU runtime)
@@ -255,32 +247,46 @@ These are the exact commands CI runs, so a clean local run means a green pipelin
 | `make up` / `make down` / `make logs` | Local dev stack (build, stop, follow logs) |
 | `make test` / `make fmt` | `ruff check` + `ruff format --check` + `pytest`; auto-fix variant |
 | `make tf-init` / `make tf-plan` / `make tf-apply` | Terraform |
-| `make tf-destroy` | Destroy all Terraform resources (prompts; deletes EC2 + EBS data) |
-| `make start` / `make stop` | Start EC2 and wait for SSM Online; stop EC2 |
-| `make setup` / `make deploy` | First-time host setup; application release |
-| `make monitoring` | Prometheus + Grafana + node_exporter |
-| `make grafana` / `make prometheus` | SSM port-forward the UIs to localhost |
+| `make tf-destroy` | Destroy all Terraform resources (prompts; deletes both EC2 + EBS data) |
+| `make start` / `make stop` | Start/stop the **app** host and wait for SSM Online |
+| `make start-monitoring` / `make stop-monitoring` | Start/stop the **monitoring** host |
+| `make setup` / `make deploy` | First-time app host setup; application release |
+| `make monitoring` | Prometheus + Grafana + tunnel on the **monitoring** host |
+| `make grafana` / `make prometheus` | SSM port-forward the UIs (monitoring host) to localhost |
 
-Shell scripts behind the power targets live in `scripts/` (`start-server.sh`, `stop-server.sh`).
+`make stop` does **not** stop the monitoring host — that is the point of the split. Use
+`make stop-monitoring` when you want to pay for nothing.
+
+Shell scripts behind the power targets live in `scripts/` (`start-server.sh`, `stop-server.sh`);
+both accept an optional Terraform output name (`ec2_instance_id` default, or
+`monitoring_instance_id`).
 
 ---
 
 ## 🚢 Production Deployment Workflow
 
-### 0. Cloudflare Tunnel (one-time, manual)
+### 0. Cloudflare Tunnels (one-time, manual)
 
-The tunnel is intentionally **not** managed by Terraform, so it survives
-`terraform destroy` and rebuilds.
+Two tunnels, one per host, both **outside Terraform** so they survive
+`terraform destroy`. Each tunnel maps one hostname to one origin, which is
+unambiguous and lets either host go down independently.
 
-1. Zero Trust → Networks → Tunnels → Create a tunnel (`cloudflared`), copy the token.
-2. Add a public hostname: `chatbot.haniffkamal.my` → `http://frontend:8080`
-   (the frontend container on the `chatbot-net` Docker network). Cloudflare
-   creates the proxied CNAME automatically.
-3. Store the production secrets as SSM `SecureString` parameters:
+| Tunnel | Hostname | Origin |
+|---|---|---|
+| A (app) | `chatbot.haniffkamal.my` | `http://frontend:8080` |
+| B (monitoring) | `grafana.haniffkamal.my` | `http://grafana:3000` |
+
+1. Zero Trust → Networks → Tunnels → Create a tunnel for each, copy each token.
+2. Add the public hostname to each tunnel as above. Cloudflare creates the
+   proxied CNAME automatically.
+3. Store every production secret as an SSM `SecureString` parameter:
 
 ```bash
 aws ssm put-parameter --name /chatbot/tunnel-token \
-  --type SecureString --value '<TUNNEL_TOKEN>' --region ap-southeast-1 --overwrite
+  --type SecureString --value '<APP_TUNNEL_TOKEN>' --region ap-southeast-1 --overwrite
+
+aws ssm put-parameter --name /chatbot/monitoring-tunnel-token \
+  --type SecureString --value '<MONITORING_TUNNEL_TOKEN>' --region ap-southeast-1 --overwrite
 
 aws ssm put-parameter --name /chatbot/groq-api-key \
   --type SecureString --value '<GROQ_API_KEY>' --region ap-southeast-1 --overwrite
@@ -377,7 +383,11 @@ aws ssm put-parameter --name /chatbot/grafana-admin-password \
   --region ap-southeast-1 --overwrite
 ```
 
-Shortcut: `make grafana` and `make prometheus` run the port-forward commands for you.
+Shortcut: `make grafana` and `make prometheus` run the port-forward commands for you —
+they target the **monitoring host**, not the app host.
+
+The monitoring stack lives on its own `t3.medium` so it stays up while the app host is
+stopped (`make stop`, or the nightly Lambda). `make stop-monitoring` stops it too.
 
 ### 4. Automated CI/CD (GitHub Actions)
 Every push to `main` and every pull request targeting it executes:

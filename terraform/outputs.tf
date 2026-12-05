@@ -3,8 +3,18 @@
 # ==============================================================================
 
 output "ec2_instance_id" {
-  description = "The EC2 Instance ID (used for AWS SSM Session Manager and Ansible inventory)"
+  description = "The APP EC2 instance ID (used for AWS SSM Session Manager and Ansible inventory)"
   value       = module.ec2.id
+}
+
+output "monitoring_instance_id" {
+  description = "The monitoring host instance ID (SSM port forwarding for Grafana/Prometheus)"
+  value       = module.monitoring_ec2.id
+}
+
+output "monitoring_private_ip" {
+  description = "The monitoring host private IPv4"
+  value       = module.monitoring_ec2.private_ip
 }
 
 output "aws_region" {
@@ -18,7 +28,7 @@ output "ec2_public_ip" {
 }
 
 output "ec2_private_ip" {
-  description = "The EC2 private IPv4 (node_exporter target rendered by Ansible)"
+  description = "The APP EC2 private IPv4 (scraped by the monitoring host)"
   value       = module.ec2.private_ip
 }
 
@@ -33,7 +43,7 @@ output "public_subnet_id" {
 }
 
 output "security_group_id" {
-  description = "The ID of the security group (zero inbound rules)"
+  description = "The ID of the app security group (no public ingress; monitoring SG may scrape)"
   value       = module.web_sg.id
 }
 

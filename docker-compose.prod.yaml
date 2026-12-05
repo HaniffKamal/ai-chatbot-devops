@@ -45,6 +45,8 @@ services:
 
   # Outbound-only connector to the Cloudflare edge (no inbound ports).
   # cloudflared.env is rendered by Ansible from an SSM SecureString.
+  # This tunnel serves the APP hostnames only (chatbot.haniffkamal.my).
+  # Grafana has its own connector on the dedicated monitoring host.
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: chatbot-cloudflared
@@ -56,8 +58,6 @@ services:
       - frontend
     networks:
       - chatbot-net
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 
     # No HEALTHCHECK: the official image is distroless (no shell/curl).
     # Connector health is reported by Cloudflare Zero Trust and the

@@ -1,9 +1,16 @@
 # ==============================================================================
-# Prometheus Scrape Configuration (phase 1) — rendered by Ansible
+# Prometheus Scrape Configuration (two hosts) — rendered by Ansible
 # ==============================================================================
-# node_exporter runs on the host via the Ansible role. Ansible renders its
-# primary private IP here at deploy time, so the target stays correct after
-# an instance rebuild (no hardcoded IP, no host.docker.internal).
+# This file runs on the dedicated monitoring host. Two sources of address:
+#
+#   app_private_ip                     passed in from Terraform via the
+#                                      [monitoring:vars] inventory group, so the
+#                                      app host is scraped across the VPC
+#   ansible_facts['default_ipv4']      this host's own address, for its own
+#                                      node_exporter
+#
+# The app security group only admits the monitoring security group on 9100 and
+# 8000, so these scrapes are VPC-internal with no public exposure.
 # ==============================================================================
 
 global:
@@ -14,11 +21,18 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
+  # node_exporter on the app host
   - job_name: node
+    static_configs:
+      - targets: ["{{ app_private_ip }}:9100"]
+
+  # node_exporter on this monitoring host
+  - job_name: node-self
     static_configs:
       - targets: ["{{ ansible_facts['default_ipv4']['address'] }}:9100"]
 
+  # FastAPI /metrics on the app host
   - job_name: backend
     metrics_path: /metrics
     static_configs:
-      - targets: ["{{ ansible_facts['default_ipv4']['address'] }}:8000"]
+      - targets: ["{{ app_private_ip }}:8000"]

@@ -2,6 +2,12 @@
 # Makefile: local development, infrastructure, deployment, and monitoring
 # ==============================================================================
 # Run `make` or `make help` for the target list.
+#
+# Two EC2 hosts:
+#   app host         ec2_instance_id         -> chatbot stack (+ nightly shutdown)
+#   monitoring host  monitoring_instance_id  -> Prometheus + Grafana, always on
+# `start`/`stop` act on the APP host only. Use `start-monitoring`/`stop-monitoring`
+# for the monitoring host.
 # ==============================================================================
 
 SHELL := /bin/bash
@@ -9,10 +15,11 @@ COMPOSE_DEV := docker compose -f docker-compose.yaml -f docker-compose.dev.yaml
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down logs test fmt tf-init tf-plan tf-apply tf-destroy start stop setup deploy monitoring grafana prometheus
+.PHONY: help up down logs test fmt tf-init tf-plan tf-apply tf-destroy tf-output \
+	start stop start-monitoring stop-monitoring setup deploy monitoring grafana prometheus
 
 help: ## Show available targets
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
 # --- Local development --------------------------------------------------------
 
@@ -42,39 +49,45 @@ tf-plan: ## Terraform plan
 tf-apply: ## Terraform apply
 	terraform -chdir=terraform apply
 
-tf-destroy: ## Destroy ALL Terraform resources (deletes EC2 + EBS data)
+tf-destroy: ## Destroy ALL Terraform resources (deletes both EC2 + EBS data)
 	terraform -chdir=terraform destroy
 
-tf-output:
+tf-output: ## Show all Terraform outputs
 	terraform -chdir=terraform output
 
-start: ## Start EC2 and wait for SSM Online
-	bash scripts/start-server.sh
+start: ## Start the APP host and wait for SSM Online
+	bash scripts/start-server.sh ec2_instance_id
 
-stop: ## Stop EC2 (EBS data persists)
-	bash scripts/stop-server.sh
+stop: ## Stop the APP host (EBS data persists; monitoring stays up)
+	bash scripts/stop-server.sh ec2_instance_id
+
+start-monitoring: ## Start the MONITORING host and wait for SSM Online
+	bash scripts/start-server.sh monitoring_instance_id
+
+stop-monitoring: ## Stop the MONITORING host (Grafana goes offline)
+	bash scripts/stop-server.sh monitoring_instance_id
 
 # --- Deployment ---------------------------------------------------------------
 
-setup: ## First-time host setup (Docker, directories)
+setup: ## First-time app host setup (Docker, directories)
 	cd ansible && ansible-playbook playbook.yaml
 
 deploy: ## Deploy the app (secrets, images, restart, health gate)
 	cd ansible && ansible-playbook deploy.yaml
 
-monitoring: ## Deploy Prometheus + Grafana + node_exporter
+monitoring: ## Deploy Prometheus + Grafana + tunnel on the monitoring host
 	cd ansible && ansible-playbook monitoring.yaml
 
 # --- Access -------------------------------------------------------------------
 
-grafana: ## Port-forward Grafana to http://localhost:3000
-	@aws ssm start-session --target "$$(terraform -chdir=terraform output -raw ec2_instance_id)" \
+grafana: ## Port-forward Grafana (monitoring host) to http://localhost:3000
+	@aws ssm start-session --target "$$(terraform -chdir=terraform output -raw monitoring_instance_id)" \
 	  --document-name AWS-StartPortForwardingSession \
 	  --parameters '{"portNumber":["3000"],"localPortNumber":["3000"]}' \
 	  --region "$$(terraform -chdir=terraform output -raw aws_region)"
 
-prometheus: ## Port-forward Prometheus to http://localhost:9090
-	@aws ssm start-session --target "$$(terraform -chdir=terraform output -raw ec2_instance_id)" \
+prometheus: ## Port-forward Prometheus (monitoring host) to http://localhost:9090
+	@aws ssm start-session --target "$$(terraform -chdir=terraform output -raw monitoring_instance_id)" \
 	  --document-name AWS-StartPortForwardingSession \
 	  --parameters '{"portNumber":["9090"],"localPortNumber":["9090"]}' \
 	  --region "$$(terraform -chdir=terraform output -raw aws_region)"

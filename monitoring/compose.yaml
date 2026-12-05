@@ -1,12 +1,14 @@
 # ==============================================================================
-# Monitoring Stack: Prometheus + Grafana (separate Compose project)
+# Monitoring Stack: Prometheus + Grafana + tunnel connector
 # ==============================================================================
-# Deployed to /opt/monitoring by ansible/monitoring.yaml.
+# Deployed to /opt/monitoring by ansible/monitoring.yaml, on the DEDICATED
+# monitoring host (not the app host), so it survives `make stop` and the
+# nightly auto-stop Lambda.
 # Prometheus is loopback-only (SSM port forwarding). Grafana binds all
-# interfaces so the app-stack cloudflared container can reach it via
-# host.docker.internal; the SG has zero ingress, so the tunnel is the only
-# public path and Grafana requires login.
-# node_exporter runs on the host (Ansible role), not in this stack.
+# interfaces so the local cloudflared container can reach it as grafana:3000;
+# the SG has no ingress at all, so the tunnel is the only public path and
+# Grafana requires login.
+# node_exporter runs on both hosts (Ansible role), not in this stack.
 # ==============================================================================
 
 services:
@@ -51,6 +53,22 @@ services:
         limits:
           cpus: "0.50"
           memory: 512M
+
+  # This host's own tunnel connector: grafana.haniffkamal.my -> grafana:3000.
+  # A separate tunnel from the app host, so either can be down independently.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    env_file:
+      - cloudflared.env
+    depends_on:
+      - grafana
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
 
 volumes:
   prometheus-data:
