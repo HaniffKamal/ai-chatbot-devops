@@ -11,7 +11,7 @@
 
 services:
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.16.0
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -28,7 +28,7 @@ services:
           memory: 512M
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.2.6
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -38,8 +38,12 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      # Expanded by Grafana's provisioning loader into contact-points.yaml.
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:?set DISCORD_WEBHOOK_URL}
     volumes:
       - grafana-data:/var/lib/grafana
+      # Alert rules live in Git; Grafana reads them on startup.
+      - ./grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
     deploy:
       resources:
         limits:

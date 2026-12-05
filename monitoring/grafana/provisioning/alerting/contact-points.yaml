@@ -1,0 +1,31 @@
+# ==============================================================================
+# Grafana Contact Points + Notification Policy
+# ==============================================================================
+# Loaded from /etc/grafana/provisioning/alerting/ at Grafana startup.
+# Grafana expands ${ENV_VAR} in provisioning values, so the Discord webhook is
+# supplied by the container environment (monitoring/.env) instead of living in
+# this file. See pkg/services/provisioning/values in Grafana.
+# ==============================================================================
+
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: discord
+    receivers:
+      - uid: discord-alerts
+        type: discord
+        disableResolveMessage: false
+        settings:
+          url: ${DISCORD_WEBHOOK_URL}
+          use_discord_username: false
+          message: |
+            {{ template "default.message" . }}
+
+policies:
+  - orgId: 1
+    receiver: discord
+    group_by: ["alertname", "severity"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

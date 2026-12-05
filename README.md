@@ -95,6 +95,7 @@ This repository operates as an **independent, embeddable AI microservice**. It i
 * **node_exporter:** Host system metrics (CPU, memory, disk, network) installed by Ansible.
 * **Grafana:** Public via `grafana.haniffkamal.my` (login required) or SSM; the Prometheus datasource and the `Chatbot Overview` dashboard are created from `monitoring/dashboards/*.json` by `monitoring.yaml`.
 * **Backend `/metrics`:** FastAPI instrumented (request count, latency, status) plus a `chatbot_rag_indexed_chunks` gauge; scraped over the VPC private IP.
+* **Alerts:** provisioned from `monitoring/grafana/provisioning/alerting/rules.yaml` — backend target down, RAG index empty, host node_exporter down. A contact point (email/Slack) is configured in the UI.
 
 ---
 
@@ -165,7 +166,9 @@ ai-chatbot-devops/
 ├── monitoring/
 │   ├── compose.yaml            # Prometheus + Grafana (separate Compose project)
 │   ├── prometheus.yaml.j2      # Scrape config template (host private IP rendered by Ansible)
-│   └── dashboards/*.json       # Dashboard definitions imported by monitoring.yaml
+│   ├── dashboards/*.json       # Dashboard definitions imported by monitoring.yaml
+│   └── grafana/provisioning/   # Alert rules (loaded from Git at Grafana startup)
+│       └── alerting/rules.yaml
 ├── scripts/
 │   ├── inspect_db.py           # ChromaDB inspector & semantic search CLI
 │   ├── test_rate_limit.sh      # Verifies Nginx returns 429 past the burst

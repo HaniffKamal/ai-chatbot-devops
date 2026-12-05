@@ -1,0 +1,122 @@
+# ==============================================================================
+# Grafana Alert Rules (provisioned as code)
+# ==============================================================================
+# Loaded from /etc/grafana/provisioning/alerting/ at Grafana startup.
+# Delivery is configured in contact-points.yaml (contact point + root policy);
+# these rules carry no receiver reference, so routing stays in one place.
+# ==============================================================================
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: chatbot
+    interval: 1m
+    rules:
+      - uid: backend-down
+        title: Backend scrape target is down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: up{job="backend"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: critical
+          service: chatbot
+        annotations:
+          summary: "Chatbot backend is not being scraped"
+          description: "up{job=\"backend\"} has been 0 for 5 minutes. The backend container is down, or Prometheus cannot reach host:8000."
+
+      - uid: rag-index-empty
+        title: RAG index is empty
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: chatbot_rag_indexed_chunks
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: NoData
+        execErrState: Error
+        for: 10m
+        labels:
+          severity: warning
+          service: chatbot
+        annotations:
+          summary: "RAG index is empty — answers are ungrounded"
+          description: "chatbot_rag_indexed_chunks has been 0 for 10 minutes. Ingestion or the ONNX model cache probably failed; check /health on the backend."
+
+      - uid: host-down
+        title: Host node_exporter is down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: up{job="node"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: "Host metrics are unavailable"
+          description: "up{job=\"node\"} has been 0 for 5 minutes. node_exporter on the EC2 host is not responding."

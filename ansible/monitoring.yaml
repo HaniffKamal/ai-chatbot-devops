@@ -20,6 +20,8 @@
     #   aws ssm put-parameter --name /chatbot/grafana-admin-password \
     #     --type SecureString --value '<PASSWORD>' --overwrite
     grafana_admin_password_ssm_parameter: "/chatbot/grafana-admin-password"
+    # Discord incoming-webhook URL for alert delivery (SecureString).
+    discord_webhook_ssm_parameter: "/chatbot/discord-webhook-url"
     aws_region: "ap-southeast-1"
 
   roles:
@@ -32,6 +34,19 @@
       set_fact:
         grafana_admin_password: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ grafana_admin_password_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
       run_once: true
+      no_log: true
+
+    - name: Read Discord webhook URL from SSM
+      set_fact:
+        discord_webhook_url: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ discord_webhook_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
+      run_once: true
+      no_log: true
+
+    - name: Validate the Discord webhook URL
+      assert:
+        that:
+          - discord_webhook_url.startswith('https://discord.com/api/webhooks/')
+        fail_msg: "{{ discord_webhook_ssm_parameter }} must hold a Discord incoming webhook URL"
       no_log: true
 
     - name: Create monitoring directory
@@ -58,6 +73,22 @@
         group: ubuntu
         mode: "0644"
 
+    - name: Create Grafana provisioning directory
+      ansible.builtin.file:
+        path: "{{ monitoring_directory }}/grafana/provisioning/alerting"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+
+    - name: Copy Grafana alert rules
+      ansible.builtin.copy:
+        src: "../monitoring/grafana/provisioning/alerting/"
+        dest: "{{ monitoring_directory }}/grafana/provisioning/alerting/"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
     - name: Copy Compose specification
       copy:
         src: "../monitoring/compose.yaml"
@@ -74,9 +105,11 @@
         group: ubuntu
         mode: "0644"
 
-    - name: Render the monitoring environment file (Grafana admin password)
+    - name: Render the monitoring environment file (Grafana password, Discord webhook)
       ansible.builtin.copy:
-        content: "GRAFANA_ADMIN_PASSWORD={{ grafana_admin_password }}\n"
+        content: |
+          GRAFANA_ADMIN_PASSWORD={{ grafana_admin_password }}
+          DISCORD_WEBHOOK_URL={{ discord_webhook_url }}
         dest: "{{ monitoring_directory }}/.env"
         owner: ubuntu
         group: ubuntu
