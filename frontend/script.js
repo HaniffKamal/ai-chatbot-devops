@@ -60,6 +60,11 @@
         composerError: document.getElementById("composer-error"),
         sendBtn: document.getElementById("chat-send-btn"),
         stopBtn: document.getElementById("chat-stop-btn"),
+        portfolioSoonBtn: document.getElementById("portfolio-soon-btn"),
+        portfolioDialog: document.getElementById("portfolio-dialog"),
+        portfolioDialogClose: document.getElementById("portfolio-dialog-close"),
+        portfolioDialogDismiss: document.getElementById("portfolio-dialog-dismiss"),
+        portfolioAskAiBtn: document.getElementById("portfolio-ask-ai-btn"),
         srStatus: document.getElementById("sr-status"),
         starterTriggers: document.querySelectorAll(".starter-trigger")
     };
@@ -1219,6 +1224,43 @@
     elements.undoClearBtn.addEventListener("click", undoClearHistory);
     elements.dismissUndoBtn.addEventListener("click", dismissUndoBanner);
     elements.themeToggleBtn.addEventListener("click", toggleTheme);
+
+    if (elements.portfolioSoonBtn && elements.portfolioDialog) {
+        elements.portfolioSoonBtn.addEventListener("click", function () {
+            if (typeof elements.portfolioDialog.showModal === "function") {
+                elements.portfolioDialog.showModal();
+            } else {
+                elements.portfolioDialog.setAttribute("open", "");
+            }
+        });
+
+        const closePortfolioDialog = function (focusInput) {
+            if (typeof elements.portfolioDialog.close === "function" && elements.portfolioDialog.open) {
+                elements.portfolioDialog.close();
+            } else {
+                elements.portfolioDialog.removeAttribute("open");
+            }
+            if (focusInput) {
+                closeMobileSidebar(false);
+                elements.input.focus();
+            }
+        };
+
+        elements.portfolioDialogClose.addEventListener("click", function () {
+            closePortfolioDialog(false);
+        });
+        elements.portfolioDialogDismiss.addEventListener("click", function () {
+            closePortfolioDialog(false);
+        });
+        elements.portfolioAskAiBtn.addEventListener("click", function () {
+            closePortfolioDialog(true);
+        });
+        elements.portfolioDialog.addEventListener("click", function (e) {
+            if (e.target === elements.portfolioDialog) {
+                closePortfolioDialog(false);
+            }
+        });
+    }
 
     elements.chatViewport.addEventListener("scroll", updateScrollBottomButton, { passive: true });
     elements.scrollBottomBtn.addEventListener("click", function () {
