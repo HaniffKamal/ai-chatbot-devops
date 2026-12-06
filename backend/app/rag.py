@@ -236,7 +236,7 @@ class RAGPipeline:
             "7. When asked about employment, use the current role (Research Officer at MIMOS Berhad) "
             "rather than any older description of Haniff as a fresh graduate seeking a first role.\n"
             "8. Prefer concrete evidence from the context (metrics, tools, project names, dates) over "
-            "general claims."
+            "general claim."
         )
 
         if context.strip():
