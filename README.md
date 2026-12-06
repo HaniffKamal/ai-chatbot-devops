@@ -317,12 +317,15 @@ These are the exact commands CI runs, so a clean local run means a green pipelin
 | `make up` / `make down` / `make logs` | Local dev stack (build, stop, follow logs) |
 | `make test` / `make fmt` | `ruff check` + `ruff format --check` + `pytest`; auto-fix variant |
 | `make tf-init` / `make tf-plan` / `make tf-apply` | Terraform |
+| `make tf-output` | Show every Terraform output (both instance IDs, IPs, role ARN) |
 | `make tf-destroy` | Destroy all Terraform resources (prompts; deletes both EC2 + EBS data) |
 | `make start` / `make stop` | Start/stop the **app** host and wait for SSM Online |
 | `make start-monitoring` / `make stop-monitoring` | Start/stop the **monitoring** host |
 | `make setup` / `make deploy` | First-time app host setup; application release |
 | `make monitoring` | Prometheus + Grafana + tunnel on the **monitoring** host |
+| `make resize` | Grow root partition + filesystem to the EBS size (both hosts) |
 | `make grafana` / `make prometheus` | SSM port-forward the UIs (monitoring host) to localhost |
+| `make shell` / `make shell-monitoring` | Interactive SSM shell on the app or monitoring host |
 
 `make stop` does **not** stop the monitoring host — that is the point of the split. Use
 `make stop-monitoring` when you want to pay for nothing.
