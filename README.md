@@ -350,17 +350,17 @@ ansible-playbook monitoring.yaml
 
 Access:
 
-- **Grafana:** `https://grafana.haniffkamal.my` through the Cloudflare Tunnel
-  (login required — `admin` password was changed from the default), or
-  `http://localhost:3000` via SSM port forwarding.
+- **Grafana:** `https://grafana.haniffkamal.my` through the Cloudflare Tunnel.
+  Protected by **Cloudflare Access (email OTP)** in front of Grafana's own admin
+  login, or `http://localhost:3000` via SSM port forwarding (which bypasses Access).
 - **Prometheus:** SSM port forwarding only — never exposed through the tunnel.
 
-The tunnel's public hostname `grafana.haniffkamal.my` points to
-`http://host.docker.internal:3000`; `cloudflared` has the `host-gateway` entry
-for that. The Security Group keeps zero ingress.
+The monitoring host's tunnel maps `grafana.haniffkamal.my` to `http://grafana:3000`
+on the monitoring Compose network. The Security Group keeps zero ingress.
 
-> Recommended: add a Cloudflare Access policy (email OTP) to
-> `grafana.haniffkamal.my` — the admin login is currently the only gate.
+> Two independent gates: Cloudflare Access verifies your email before the request
+> reaches AWS, then Grafana asks for the admin password. Access is configured in
+> Cloudflare Zero Trust (not in Terraform), so it survives `terraform destroy`.
 
 ```bash
 aws ssm start-session --target <instance-id> \
