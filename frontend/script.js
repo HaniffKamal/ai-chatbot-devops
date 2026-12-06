@@ -1,8 +1,8 @@
 /**
  * ==============================================================================
  * Haniff Kamal Portfolio Assistant — Client Script
- * Handles live /health telemetry, accessible messaging, XSS-safe Markdown,
- * request cancellation/retry, non-blocking undo reset, and theme preference.
+ * Manages collapsible sidebar & mobile drawer, session threads, welcome/chat
+ * modes, live /health telemetry, DOMPurify Markdown, and Stop/Retry recovery.
  * ==============================================================================
  */
 
@@ -11,24 +11,43 @@
 
     const STORAGE_KEYS = {
         theme: "haniff-chatbot-theme",
-        history: "haniff-chatbot-history-v1"
+        sidebarCollapsed: "haniff-chatbot-sidebar-collapsed",
+        sessions: "haniff-chatbot-sessions-v1",
+        activeSessionId: "haniff-chatbot-active-session-v1"
     };
     const MAX_MESSAGE_LENGTH = 1000;
     const COUNTER_REVEAL_THRESHOLD = 750;
     const COUNTER_WARN_THRESHOLD = 950;
     const UNDO_TIMEOUT_MS = 8000;
 
+    const STATUS_ICON_PATHS = {
+        checking: '<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline>',
+        ready: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+        degraded: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
+        offline: '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>'
+    };
+
     const elements = {
+        appShell: document.getElementById("app-shell"),
+        sidebar: document.getElementById("app-sidebar"),
+        sidebarBackdrop: document.getElementById("sidebar-backdrop"),
+        sidebarToggleBtn: document.getElementById("sidebar-toggle-btn"),
+        sidebarCloseBtn: document.getElementById("sidebar-close-btn"),
+        sidebarNewChatBtn: document.getElementById("sidebar-new-chat-btn"),
+        clearHistoryBtn: document.getElementById("clear-history-btn"),
+        historyEmpty: document.getElementById("history-empty"),
+        sessionHistoryList: document.getElementById("session-history-list"),
         statusPill: document.getElementById("service-status"),
         statusIcon: document.getElementById("service-status-icon"),
         statusText: document.getElementById("service-status-text"),
         themeToggleBtn: document.getElementById("theme-toggle-btn"),
         clearBtn: document.getElementById("clear-chat-btn"),
         undoBanner: document.getElementById("undo-banner"),
+        undoBannerText: document.getElementById("undo-banner-text"),
         undoClearBtn: document.getElementById("undo-clear-btn"),
         dismissUndoBtn: document.getElementById("dismiss-undo-btn"),
+        workspace: document.getElementById("main-content"),
         chatViewport: document.getElementById("chat-viewport"),
-        welcomePanel: document.getElementById("welcome-panel"),
         messagesContainer: document.getElementById("chat-messages"),
         typingRow: document.getElementById("chat-typing-row"),
         scrollBottomBtn: document.getElementById("scroll-bottom-btn"),
@@ -42,15 +61,16 @@
         sendBtn: document.getElementById("chat-send-btn"),
         stopBtn: document.getElementById("chat-stop-btn"),
         srStatus: document.getElementById("sr-status"),
-        starterButtons: document.querySelectorAll(".starter-card, .topic-chip")
+        starterTriggers: document.querySelectorAll(".starter-trigger")
     };
 
     let isGenerating = false;
     let activeAbortController = null;
-    let abortedByClear = false;
+    let abortReason = null; // "user-stop" | "navigation" | null
     let undoTimerId = null;
-    let clearedBackup = null;
-    let conversationHistory = [];
+    let clearedHistoryBackup = null;
+    let sessions = [];
+    let activeSessionId = null;
 
     const colorSchemeQuery = window.matchMedia
         ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -58,10 +78,28 @@
     const reducedMotionQuery = window.matchMedia
         ? window.matchMedia("(prefers-reduced-motion: reduce)")
         : null;
+    const mobileBreakpointQuery = window.matchMedia
+        ? window.matchMedia("(max-width: 900px)")
+        : null;
 
     // --------------------------------------------------------------------------
-    // Safe Storage & Accessibility Helpers
+    // Helpers
     // --------------------------------------------------------------------------
+
+    function isMobileViewport() {
+        return Boolean(mobileBreakpointQuery && mobileBreakpointQuery.matches);
+    }
+
+    function isFinePointer() {
+        return Boolean(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
+    }
+
+    function createId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return window.crypto.randomUUID();
+        }
+        return `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
 
     function readStorage(storage, key) {
         try {
@@ -150,7 +188,7 @@
     }
 
     // --------------------------------------------------------------------------
-    // Adaptive Light / Dark Theme Management
+    // Theme Management
     // --------------------------------------------------------------------------
 
     function getEffectiveTheme() {
@@ -196,15 +234,82 @@
     }
 
     // --------------------------------------------------------------------------
-    // Live Backend Health Telemetry (/health)
+    // Sidebar Navigation & Mobile Drawer
     // --------------------------------------------------------------------------
 
-    const STATUS_ICON_PATHS = {
-        checking: '<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline>',
-        ready: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
-        degraded: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
-        offline: '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>'
-    };
+    function syncSidebarAria() {
+        if (isMobileViewport()) {
+            const isOpen = elements.appShell.getAttribute("data-mobile-sidebar") === "open";
+            elements.sidebarToggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+            if ("inert" in elements.sidebar) {
+                elements.sidebar.inert = !isOpen;
+            }
+        } else {
+            const isCollapsed = elements.appShell.getAttribute("data-sidebar-collapsed") === "true";
+            elements.sidebarToggleBtn.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+            if ("inert" in elements.sidebar) {
+                elements.sidebar.inert = isCollapsed;
+            }
+        }
+    }
+
+    function openMobileSidebar() {
+        elements.appShell.setAttribute("data-mobile-sidebar", "open");
+        elements.sidebarBackdrop.hidden = false;
+        syncSidebarAria();
+        elements.sidebarCloseBtn.focus();
+    }
+
+    function closeMobileSidebar(restoreFocus) {
+        if (elements.appShell.getAttribute("data-mobile-sidebar") !== "open") return;
+        elements.appShell.removeAttribute("data-mobile-sidebar");
+        elements.sidebarBackdrop.hidden = true;
+        syncSidebarAria();
+        if (restoreFocus) {
+            elements.sidebarToggleBtn.focus();
+        }
+    }
+
+    function toggleSidebar() {
+        if (isMobileViewport()) {
+            const isOpen = elements.appShell.getAttribute("data-mobile-sidebar") === "open";
+            if (isOpen) closeMobileSidebar(true);
+            else openMobileSidebar();
+            return;
+        }
+
+        const isCollapsed = elements.appShell.getAttribute("data-sidebar-collapsed") === "true";
+        if (isCollapsed) {
+            elements.appShell.removeAttribute("data-sidebar-collapsed");
+            writeStorage(window.localStorage, STORAGE_KEYS.sidebarCollapsed, "false");
+        } else {
+            elements.appShell.setAttribute("data-sidebar-collapsed", "true");
+            writeStorage(window.localStorage, STORAGE_KEYS.sidebarCollapsed, "true");
+        }
+        syncSidebarAria();
+    }
+
+    function initSidebar() {
+        const collapsed = readStorage(window.localStorage, STORAGE_KEYS.sidebarCollapsed);
+        if (collapsed === "true") {
+            elements.appShell.setAttribute("data-sidebar-collapsed", "true");
+        }
+        syncSidebarAria();
+
+        if (mobileBreakpointQuery && typeof mobileBreakpointQuery.addEventListener === "function") {
+            mobileBreakpointQuery.addEventListener("change", function () {
+                if (!isMobileViewport()) {
+                    elements.appShell.removeAttribute("data-mobile-sidebar");
+                    elements.sidebarBackdrop.hidden = true;
+                }
+                syncSidebarAria();
+            });
+        }
+    }
+
+    // --------------------------------------------------------------------------
+    // Live /health Telemetry
+    // --------------------------------------------------------------------------
 
     function setHealthPill(state, label, detailTitle) {
         elements.statusPill.setAttribute("data-state", state);
@@ -267,7 +372,7 @@
     }
 
     // --------------------------------------------------------------------------
-    // Safe Markdown Parsing & Post-Sanitization Enhancement
+    // Safe Markdown Parsing & Post-Sanitization DOM Enhancement
     // --------------------------------------------------------------------------
 
     function renderSafeMarkdown(text) {
@@ -275,15 +380,9 @@
 
         if (typeof marked !== "undefined" && typeof marked.parse === "function") {
             try {
-                const rawHtml = marked.parse(text, {
-                    gfm: true,
-                    breaks: true
-                });
-
+                const rawHtml = marked.parse(text, { gfm: true, breaks: true });
                 if (typeof DOMPurify !== "undefined" && typeof DOMPurify.sanitize === "function") {
-                    return DOMPurify.sanitize(rawHtml, {
-                        USE_PROFILES: { html: true }
-                    });
+                    return DOMPurify.sanitize(rawHtml, { USE_PROFILES: { html: true } });
                 }
                 return rawHtml;
             } catch (err) {
@@ -303,7 +402,6 @@
     }
 
     function enhanceMessageDom(container) {
-        // Harden external links so they never navigate away from an iframe host.
         container.querySelectorAll("a[href]").forEach(function (link) {
             const href = link.getAttribute("href") || "";
             try {
@@ -321,7 +419,6 @@
             }
         });
 
-        // Wrap wide tables individually so mobile reading stays intact.
         container.querySelectorAll("table").forEach(function (table) {
             if (table.parentElement && table.parentElement.classList.contains("table-scroll")) {
                 return;
@@ -335,7 +432,6 @@
             wrapper.appendChild(table);
         });
 
-        // Upgrade fenced <pre> code blocks with language label + Copy button.
         container.querySelectorAll("pre").forEach(function (pre) {
             if (pre.parentElement && pre.parentElement.classList.contains("code-block")) {
                 return;
@@ -386,10 +482,109 @@
     }
 
     // --------------------------------------------------------------------------
-    // Scroll & Layout Sync
+    // Workspace Mode & Session State
     // --------------------------------------------------------------------------
 
+    function setWorkspaceMode(mode) {
+        elements.workspace.setAttribute("data-mode", mode);
+        elements.chatViewport.hidden = mode === "welcome";
+        elements.clearBtn.disabled = mode === "welcome";
+        if (mode === "welcome") {
+            elements.scrollBottomBtn.hidden = true;
+            setTopicsDrawerOpen(false);
+        }
+    }
+
+    function persistSessions() {
+        writeStorage(window.sessionStorage, STORAGE_KEYS.sessions, JSON.stringify(sessions));
+        writeStorage(
+            window.sessionStorage,
+            STORAGE_KEYS.activeSessionId,
+            activeSessionId || null
+        );
+    }
+
+    function getActiveSession() {
+        if (!activeSessionId) return null;
+        return sessions.find(function (s) {
+            return s.id === activeSessionId;
+        }) || null;
+    }
+
+    function renderSessionHistory() {
+        elements.sessionHistoryList.innerHTML = "";
+        const hasSessions = sessions.length > 0;
+        elements.historyEmpty.hidden = hasSessions;
+        elements.clearHistoryBtn.hidden = !hasSessions;
+
+        const chatIconPath =
+            '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>';
+
+        sessions.forEach(function (session) {
+            const li = document.createElement("li");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "sidebar-item-btn";
+            if (session.id === activeSessionId) {
+                btn.setAttribute("aria-current", "true");
+            }
+
+            const titleSpan = document.createElement("span");
+            titleSpan.textContent = session.title;
+
+            btn.appendChild(createSvgIcon(chatIconPath, 15, 15));
+            btn.appendChild(titleSpan);
+            btn.addEventListener("click", function () {
+                selectSession(session.id);
+            });
+
+            li.appendChild(btn);
+            elements.sessionHistoryList.appendChild(li);
+        });
+    }
+
+    function selectSession(sessionId) {
+        const target = sessions.find(function (s) {
+            return s.id === sessionId;
+        });
+        if (!target) return;
+
+        abortInFlightQuietly();
+        activeSessionId = target.id;
+        elements.messagesContainer.innerHTML = "";
+
+        if (target.messages.length === 0) {
+            setWorkspaceMode("welcome");
+        } else {
+            setWorkspaceMode("chat");
+            target.messages.forEach(function (entry) {
+                renderMessageDom(entry, true);
+            });
+            scrollToBottom(true);
+        }
+
+        persistSessions();
+        renderSessionHistory();
+        closeMobileSidebar(false);
+    }
+
+    function startNewChat() {
+        abortInFlightQuietly();
+        activeSessionId = null;
+        elements.messagesContainer.innerHTML = "";
+        setWorkspaceMode("welcome");
+        persistSessions();
+        renderSessionHistory();
+        closeMobileSidebar(false);
+        clearInlineError();
+
+        if (isFinePointer()) {
+            elements.input.focus();
+        }
+    }
+
     function scrollToBottom(instant) {
+        if (elements.chatViewport.hidden) return;
         const behavior = instant || (reducedMotionQuery && reducedMotionQuery.matches)
             ? "auto"
             : "smooth";
@@ -400,24 +595,13 @@
     }
 
     function updateScrollBottomButton() {
+        if (elements.chatViewport.hidden) {
+            elements.scrollBottomBtn.hidden = true;
+            return;
+        }
         const vp = elements.chatViewport;
         const distanceFromBottom = vp.scrollHeight - vp.scrollTop - vp.clientHeight;
-        const hasMessages = conversationHistory.length > 0;
-        elements.scrollBottomBtn.hidden = !(hasMessages && distanceFromBottom > 140);
-    }
-
-    function syncWelcomeVisibility() {
-        const hasMessages = conversationHistory.length > 0;
-        elements.welcomePanel.hidden = hasMessages;
-        elements.clearBtn.disabled = !hasMessages;
-    }
-
-    function persistHistory() {
-        writeStorage(
-            window.sessionStorage,
-            STORAGE_KEYS.history,
-            JSON.stringify(conversationHistory)
-        );
+        elements.scrollBottomBtn.hidden = distanceFromBottom <= 140;
     }
 
     // --------------------------------------------------------------------------
@@ -445,8 +629,8 @@
         btn.addEventListener("click", function () {
             copyTextToClipboard(rawText).then(function () {
                 btn.setAttribute("data-copied", "true");
-                btn.replaceChildren(createSvgIcon(checkIconSvg, 14, 14), labelSpan);
                 labelSpan.textContent = "Copied";
+                btn.replaceChildren(createSvgIcon(checkIconSvg, 14, 14), labelSpan);
                 announce("Response copied to clipboard");
 
                 if (resetTimer) window.clearTimeout(resetTimer);
@@ -483,7 +667,7 @@
         return btn;
     }
 
-    function appendMessage(entry, skipPersist) {
+    function renderMessageDom(entry, skipScroll) {
         const role = entry.role;
         const content = entry.content;
         const status = entry.status || "success";
@@ -601,21 +785,31 @@
         row.appendChild(bodyCol);
         elements.messagesContainer.appendChild(row);
 
-        if (!skipPersist) {
-            conversationHistory.push({
-                role: role,
-                content: content,
-                status: status,
-                contextUsed: Boolean(entry.contextUsed),
-                errorTitle: entry.errorTitle || null,
-                failedPrompt: entry.failedPrompt || null,
-                timestamp: timestamp
-            });
-            persistHistory();
+        if (!skipScroll) {
+            scrollToBottom(false);
+        }
+    }
+
+    function appendMessageToSession(session, entry) {
+        const record = {
+            role: entry.role,
+            content: entry.content,
+            status: entry.status || "success",
+            contextUsed: Boolean(entry.contextUsed),
+            errorTitle: entry.errorTitle || null,
+            failedPrompt: entry.failedPrompt || null,
+            timestamp: entry.timestamp || new Date().toISOString()
+        };
+        session.messages.push(record);
+        session.updatedAt = record.timestamp;
+
+        if (activeSessionId === session.id) {
+            setWorkspaceMode("chat");
+            renderMessageDom(record, false);
         }
 
-        syncWelcomeVisibility();
-        scrollToBottom(skipPersist);
+        persistSessions();
+        renderSessionHistory();
     }
 
     // --------------------------------------------------------------------------
@@ -662,12 +856,6 @@
         elements.composerError.hidden = true;
     }
 
-    function isFinePointer() {
-        return Boolean(
-            window.matchMedia && window.matchMedia("(pointer: fine)").matches
-        );
-    }
-
     function setTopicsDrawerOpen(open) {
         elements.topicsDrawer.hidden = !open;
         elements.topicsToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
@@ -699,8 +887,18 @@
         }
     }
 
+    function abortInFlightQuietly() {
+        if (activeAbortController) {
+            const controllerToAbort = activeAbortController;
+            activeAbortController = null;
+            abortReason = "navigation";
+            setLoading(false);
+            controllerToAbort.abort();
+        }
+    }
+
     // --------------------------------------------------------------------------
-    // Error Formatting (Rate Limits, Validation, Network Outages)
+    // Error Formatting & API Calls
     // --------------------------------------------------------------------------
 
     async function describeHttpError(response) {
@@ -742,16 +940,12 @@
         };
     }
 
-    // --------------------------------------------------------------------------
-    // Chat Submission & Cancellation
-    // --------------------------------------------------------------------------
-
     async function handleSendMessage(rawPrompt) {
         const trimmed = rawPrompt.trim();
         if (isGenerating) return;
 
         if (!trimmed) {
-            showInlineError("Enter a question or pick one of the suggested topics above.");
+            showInlineError("Enter a question or select one of the quick questions below.");
             elements.input.focus();
             return;
         }
@@ -759,17 +953,31 @@
         clearInlineError();
         setTopicsDrawerOpen(false);
         dismissUndoBanner();
+        closeMobileSidebar(false);
+
+        let targetSession = getActiveSession();
+        if (!targetSession) {
+            targetSession = {
+                id: createId(),
+                title: trimmed,
+                updatedAt: new Date().toISOString(),
+                messages: []
+            };
+            sessions.unshift(targetSession);
+            activeSessionId = targetSession.id;
+        }
 
         elements.input.value = "";
         autoResizeTextarea();
 
-        appendMessage({
+        appendMessageToSession(targetSession, {
             role: "user",
             content: trimmed
         });
 
-        activeAbortController = new AbortController();
-        abortedByClear = false;
+        const requestController = new AbortController();
+        activeAbortController = requestController;
+        abortReason = null;
         setLoading(true);
 
         try {
@@ -780,12 +988,16 @@
                     Accept: "application/json"
                 },
                 body: JSON.stringify({ message: trimmed }),
-                signal: activeAbortController.signal
+                signal: requestController.signal
             });
+
+            if (activeAbortController !== requestController) {
+                return;
+            }
 
             if (!response.ok) {
                 const errInfo = await describeHttpError(response);
-                appendMessage({
+                appendMessageToSession(targetSession, {
                     role: "error",
                     errorTitle: errInfo.title,
                     content: errInfo.message,
@@ -798,10 +1010,14 @@
             }
 
             const data = await response.json();
+            if (activeAbortController !== requestController) {
+                return;
+            }
+
             const replyText = data.reply || "No response received from the assistant.";
             const replyStatus = data.status === "degraded" ? "degraded" : "success";
 
-            appendMessage({
+            appendMessageToSession(targetSession, {
                 role: "assistant",
                 content: replyText,
                 status: replyStatus,
@@ -817,7 +1033,7 @@
             checkBackendHealth();
         } catch (err) {
             if (err && err.name === "AbortError") {
-                if (!abortedByClear) {
+                if (activeAbortController === requestController && abortReason === "user-stop") {
                     if (!elements.input.value.trim()) {
                         elements.input.value = trimmed;
                         autoResizeTextarea();
@@ -827,11 +1043,15 @@
                 return;
             }
 
+            if (activeAbortController !== requestController) {
+                return;
+            }
+
             const offlineMessage = navigator.onLine === false
                 ? "You appear to be offline. Check your internet connection and retry."
                 : "Could not reach the assistant service. Please try again in a moment.";
 
-            appendMessage({
+            appendMessageToSession(targetSession, {
                 role: "error",
                 errorTitle: "Connection problem",
                 content: offlineMessage,
@@ -839,13 +1059,16 @@
             });
             checkBackendHealth();
         } finally {
-            activeAbortController = null;
-            setLoading(false);
+            if (activeAbortController === requestController) {
+                activeAbortController = null;
+                abortReason = null;
+                setLoading(false);
+            }
         }
     }
 
     // --------------------------------------------------------------------------
-    // Non-Blocking Clear & Undo
+    // Clear History & Undo
     // --------------------------------------------------------------------------
 
     function dismissUndoBanner() {
@@ -853,71 +1076,83 @@
             window.clearTimeout(undoTimerId);
             undoTimerId = null;
         }
-        clearedBackup = null;
+        clearedHistoryBackup = null;
         elements.undoBanner.hidden = true;
     }
 
-    function clearConversation() {
-        if (activeAbortController) {
-            abortedByClear = true;
-            activeAbortController.abort();
-        }
-        if (conversationHistory.length === 0) return;
+    function clearAllSessions() {
+        abortInFlightQuietly();
+        if (sessions.length === 0) return;
 
-        clearedBackup = conversationHistory.slice();
-        conversationHistory = [];
+        clearedHistoryBackup = {
+            sessions: JSON.parse(JSON.stringify(sessions)),
+            activeSessionId: activeSessionId
+        };
+
+        sessions = [];
+        activeSessionId = null;
         elements.messagesContainer.innerHTML = "";
-        writeStorage(window.sessionStorage, STORAGE_KEYS.history, null);
-        syncWelcomeVisibility();
-        updateScrollBottomButton();
+        setWorkspaceMode("welcome");
+        persistSessions();
+        renderSessionHistory();
+        closeMobileSidebar(false);
 
+        elements.undoBannerText.textContent = "Recent chats cleared.";
         elements.undoBanner.hidden = false;
-        announce("Conversation cleared. Use Undo to restore.");
+        announce("Recent chats cleared. Undo is available.");
 
         if (undoTimerId) window.clearTimeout(undoTimerId);
         undoTimerId = window.setTimeout(dismissUndoBanner, UNDO_TIMEOUT_MS);
-        elements.input.focus();
     }
 
-    function undoClearConversation() {
-        if (!clearedBackup || clearedBackup.length === 0) return;
-        const restored = clearedBackup.slice();
+    function undoClearHistory() {
+        if (!clearedHistoryBackup) return;
+        const backup = clearedHistoryBackup;
         dismissUndoBanner();
-        conversationHistory = restored;
-        elements.messagesContainer.innerHTML = "";
-        restored.forEach(function (entry) {
-            appendMessage(entry, true);
-        });
-        persistHistory();
-        syncWelcomeVisibility();
-        scrollToBottom(true);
-        announce("Previous conversation restored");
-    }
 
-    function restoreSessionHistory() {
-        const raw = readStorage(window.sessionStorage, STORAGE_KEYS.history);
-        if (!raw) {
-            syncWelcomeVisibility();
-            return;
+        sessions = backup.sessions;
+        activeSessionId = backup.activeSessionId;
+
+        const active = getActiveSession();
+        elements.messagesContainer.innerHTML = "";
+        if (active && active.messages.length > 0) {
+            setWorkspaceMode("chat");
+            active.messages.forEach(function (entry) {
+                renderMessageDom(entry, true);
+            });
+            scrollToBottom(true);
+        } else {
+            setWorkspaceMode("welcome");
         }
 
-        try {
-            const parsed = JSON.parse(raw);
-            if (!Array.isArray(parsed) || parsed.length === 0) {
-                syncWelcomeVisibility();
-                return;
+        persistSessions();
+        renderSessionHistory();
+        announce("Recent chats restored");
+    }
+
+    function restoreSessionsFromStorage() {
+        const rawSessions = readStorage(window.sessionStorage, STORAGE_KEYS.sessions);
+        const savedActiveId = readStorage(window.sessionStorage, STORAGE_KEYS.activeSessionId);
+
+        if (rawSessions) {
+            try {
+                const parsed = JSON.parse(rawSessions);
+                if (Array.isArray(parsed)) {
+                    sessions = parsed.filter(function (s) {
+                        return s && typeof s.id === "string" && typeof s.title === "string" && Array.isArray(s.messages);
+                    });
+                }
+            } catch {
+                writeStorage(window.sessionStorage, STORAGE_KEYS.sessions, null);
             }
-            conversationHistory = parsed.filter(function (item) {
-                return item && typeof item.content === "string" &&
-                    (item.role === "user" || item.role === "assistant" || item.role === "error");
-            });
-            conversationHistory.forEach(function (entry) {
-                appendMessage(entry, true);
-            });
-            syncWelcomeVisibility();
-        } catch {
-            writeStorage(window.sessionStorage, STORAGE_KEYS.history, null);
-            syncWelcomeVisibility();
+        }
+
+        if (savedActiveId && sessions.some(function (s) { return s.id === savedActiveId; })) {
+            selectSession(savedActiveId);
+        } else {
+            activeSessionId = null;
+            setWorkspaceMode("welcome");
+            renderSessionHistory();
         }
     }
 
@@ -946,11 +1181,12 @@
 
     elements.stopBtn.addEventListener("click", function () {
         if (activeAbortController) {
+            abortReason = "user-stop";
             activeAbortController.abort();
         }
     });
 
-    elements.starterButtons.forEach(function (btn) {
+    elements.starterTriggers.forEach(function (btn) {
         btn.addEventListener("click", function () {
             const prompt = this.getAttribute("data-prompt");
             if (prompt && !isGenerating) {
@@ -969,10 +1205,20 @@
         elements.topicsToggleBtn.focus();
     });
 
-    elements.themeToggleBtn.addEventListener("click", toggleTheme);
-    elements.clearBtn.addEventListener("click", clearConversation);
-    elements.undoClearBtn.addEventListener("click", undoClearConversation);
+    elements.sidebarToggleBtn.addEventListener("click", toggleSidebar);
+    elements.sidebarCloseBtn.addEventListener("click", function () {
+        closeMobileSidebar(true);
+    });
+    elements.sidebarBackdrop.addEventListener("click", function () {
+        closeMobileSidebar(true);
+    });
+
+    elements.sidebarNewChatBtn.addEventListener("click", startNewChat);
+    elements.clearBtn.addEventListener("click", startNewChat);
+    elements.clearHistoryBtn.addEventListener("click", clearAllSessions);
+    elements.undoClearBtn.addEventListener("click", undoClearHistory);
     elements.dismissUndoBtn.addEventListener("click", dismissUndoBanner);
+    elements.themeToggleBtn.addEventListener("click", toggleTheme);
 
     elements.chatViewport.addEventListener("scroll", updateScrollBottomButton, { passive: true });
     elements.scrollBottomBtn.addEventListener("click", function () {
@@ -981,7 +1227,9 @@
 
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") {
-            if (!elements.topicsDrawer.hidden) {
+            if (elements.appShell.getAttribute("data-mobile-sidebar") === "open") {
+                closeMobileSidebar(true);
+            } else if (!elements.topicsDrawer.hidden) {
                 setTopicsDrawerOpen(false);
                 elements.topicsToggleBtn.focus();
             } else if (!elements.undoBanner.hidden) {
@@ -1002,7 +1250,8 @@
 
     window.addEventListener("DOMContentLoaded", function () {
         initTheme();
-        restoreSessionHistory();
+        initSidebar();
+        restoreSessionsFromStorage();
         autoResizeTextarea();
         updateComposerUI();
         checkBackendHealth();
