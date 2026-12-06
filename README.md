@@ -141,18 +141,21 @@ query → reduce → threshold pipeline evaluating to a firing state. Labels inc
 
 **CI/CD — GitHub Actions deploying over OIDC and SSM**
 
+[![CD - Deploy to EC2](https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/deploy.yaml/badge.svg)](https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/deploy.yaml)
+
 https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/deploy.yaml
 
-<p align="center">
-  <video src="assets/videos/cicd-deploy.mp4" controls width="900"></video>
-</p>
+Screen recording of the full pipeline (1280×720, 65 s): CI runs lint, `ruff format --check`,
+and `pytest`, pushes both images to GHCR, then the CD workflow assumes an IAM role via
+GitHub OIDC, publishes a 60-second EC2 Instance Connect key, and runs
+`ansible-playbook deploy.yaml` over SSM Session Manager. No stored AWS credentials and
+no port 22.
 
-Screen recording of the full pipeline: CI runs lint, `ruff format --check`, and `pytest`,
-pushes both images to GHCR, then the CD workflow assumes an IAM role via GitHub OIDC,
-publishes a 60-second EC2 Instance Connect key, and runs `ansible-playbook deploy.yaml`
-over SSM Session Manager. No stored AWS credentials and no port 22.
-
-> The video is also available directly: [`assets/videos/cicd-deploy.mp4`](assets/videos/cicd-deploy.mp4)
+> GitHub does not render repo-relative videos inline (it shows "we can't show files that
+> are this big right now" for binaries). Download it:
+> [`assets/videos/cicd-deploy.mp4`](assets/videos/cicd-deploy.mp4) (3.7 MB).
+> To embed it inline, drag the MP4 into a GitHub issue comment once and paste the
+> generated `user-attachments` URL here.
 
 ---
 
