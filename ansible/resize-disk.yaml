@@ -1,0 +1,32 @@
+# ==============================================================================
+# Ansible Playbook: Grow the root EBS volume to the size Terraform provisioned
+# ==============================================================================
+# Grow-only: AWS cannot shrink EBS. cloud-init already grows a fresh instance at
+# boot, so this is for bumping a running host's volume without a rebuild.
+#
+# Usage:
+#   ansible-playbook resize-disk.yaml                    # both hosts
+#   ansible-playbook resize-disk.yaml --limit node-app
+#
+# Idempotent: a second run reports changed=0.
+# ==============================================================================
+
+- name: Grow the root partition and filesystem
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    # growpart: 0 = CHANGED, 1 = NOCHANGE (already full size), 2 = FAILED
+    - name: Grow the partition
+      ansible.builtin.command: growpart /dev/nvme0n1 1
+      register: partition_grow
+      changed_when: partition_grow.rc == 0
+      failed_when: partition_grow.rc not in [0, 1]
+
+    # resize2fs prints the new block count on stdout when it grows, and leaves
+    # stdout empty when already at maximum ("Nothing to do!" goes to stderr).
+    - name: Grow the filesystem
+      ansible.builtin.command: resize2fs /dev/nvme0n1p1
+      register: filesystem_grow
+      changed_when: filesystem_grow.stdout != ""

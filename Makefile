@@ -16,7 +16,7 @@ COMPOSE_DEV := docker compose -f docker-compose.yaml -f docker-compose.dev.yaml
 .DEFAULT_GOAL := help
 
 .PHONY: help up down logs test fmt tf-init tf-plan tf-apply tf-destroy tf-output \
-	start stop start-monitoring stop-monitoring setup deploy monitoring \
+	start stop start-monitoring stop-monitoring setup deploy monitoring resize \
 	shell shell-monitoring grafana prometheus
 
 help: ## Show available targets
@@ -78,6 +78,9 @@ deploy: ## Deploy the app (secrets, images, restart, health gate)
 
 monitoring: ## Deploy Prometheus + Grafana + tunnel on the monitoring host
 	cd ansible && ansible-playbook monitoring.yaml
+
+resize: ## Grow root partition + filesystem to the EBS size (both hosts)
+	cd ansible && ansible-playbook resize-disk.yaml
 
 # --- Access -------------------------------------------------------------------
 

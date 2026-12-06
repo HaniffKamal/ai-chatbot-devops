@@ -80,7 +80,7 @@ jobs:
 
       - name: Write Ansible inventory
         run: |
-          printf '[chatbot]\n%s\n\n[chatbot:vars]\nansible_user=ubuntu\n' \
+          printf '[chatbot]\nnode-app ansible_host=%s\n\n[chatbot:vars]\nansible_user=ubuntu\n' \
             "$INSTANCE_ID" > ansible/inventory.ini
 
       - name: Install Ansible
