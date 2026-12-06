@@ -2,101 +2,350 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Interactive AI Assistant for Haniff Kamal - Audio Deepfake Detection Researcher & DevOps Engineer">
-    <title>Haniff Kamal | AI Chatbot & DevOps Platform</title>
-    <link rel="stylesheet" href="style.css?v=2">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Ask Haniff Kamal's portfolio assistant about his Speech AI research at MIMOS Berhad, audio deepfake detection work, and AWS/MLOps infrastructure.">
+    <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+    <title>Haniff Kamal — Portfolio AI Assistant</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f625c'/%3E%3Cpath d='M9 19v-6M13.5 22V10M18.5 20v-8M23 18v-4' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-    <div class="chat-app-wrapper">
-        <!-- Main Chat Application Container -->
-        <main class="chat-card" role="region" aria-label="AI Chat Assistant">
-            
-            <!-- Header Bar -->
-            <header class="chat-header">
-                <div class="chat-header-info">
-                    <div class="chat-avatar" aria-hidden="true">🤖</div>
-                    <div>
-                        <h1 class="chat-title">Haniff's AI Assistant</h1>
-                        <div class="chat-status">
-                            <span class="status-dot" aria-hidden="true"></span>
-                            <span class="status-text">LLM Inference Active</span>
+    <a href="#chat-input" class="skip-link">Skip to message input</a>
+
+    <div class="app-shell">
+        <header class="app-header">
+            <div class="header-inner">
+                <div class="brand-group">
+                    <div class="brand-mark" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                            <line x1="5" y1="15" x2="5" y2="9"></line>
+                            <line x1="9.5" y1="19" x2="9.5" y2="5"></line>
+                            <line x1="14.5" y1="17" x2="14.5" y2="7"></line>
+                            <line x1="19" y1="14" x2="19" y2="10"></line>
+                        </svg>
+                    </div>
+                    <div class="brand-meta">
+                        <div class="brand-title-row">
+                            <h1 class="brand-title">Haniff Kamal</h1>
+                            <div id="service-status" class="status-pill" role="status" aria-live="polite" data-state="checking">
+                                <svg id="service-status-icon" class="status-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"></circle>
+                                    <polyline points="12 7 12 12 15 14"></polyline>
+                                </svg>
+                                <span id="service-status-text" class="status-text">Checking status</span>
+                            </div>
+                        </div>
+                        <p class="brand-subtitle">Portfolio &amp; Engineering Assistant</p>
+                    </div>
+                </div>
+
+                <nav class="header-actions" aria-label="Assistant controls">
+                    <a
+                        class="header-btn header-btn-ghost"
+                        href="https://haniffkamal.my"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Visit Haniff Kamal's portfolio website (opens in a new tab)"
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                        <span class="btn-label-desktop">Portfolio</span>
+                    </a>
+
+                    <button
+                        type="button"
+                        id="theme-toggle-btn"
+                        class="header-btn header-btn-icon"
+                        aria-label="Switch color theme"
+                        title="Switch color theme"
+                    >
+                        <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"></circle>
+                            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                        </svg>
+                        <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                        </svg>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="clear-chat-btn"
+                        class="header-btn header-btn-outline"
+                        aria-label="Start a new conversation"
+                        disabled
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14"></path>
+                        </svg>
+                        <span class="btn-label-sm">New chat</span>
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <div id="undo-banner" class="undo-banner" role="status" aria-live="polite" hidden>
+            <div class="undo-inner">
+                <span>Conversation cleared.</span>
+                <div class="undo-actions">
+                    <button type="button" id="undo-clear-btn" class="undo-restore-btn">Undo</button>
+                    <button type="button" id="dismiss-undo-btn" class="undo-dismiss-btn" aria-label="Dismiss notice">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <main class="chat-workspace" id="main-content">
+            <div id="chat-viewport" class="chat-viewport" tabindex="-1">
+                <div class="chat-column">
+                    <section id="welcome-panel" class="welcome-panel" aria-labelledby="welcome-heading">
+                        <div class="welcome-intro">
+                            <h2 id="welcome-heading" class="welcome-title">Ask about Haniff&rsquo;s engineering work</h2>
+                            <p class="welcome-copy">
+                                Get concise, factual answers grounded in verified portfolio records covering his role as
+                                <strong>Research Officer at MIMOS Berhad</strong> (Speech AI &amp; Audio Forensics),
+                                deepfake detection research, and this AWS &amp; MLOps platform.
+                            </p>
+                        </div>
+
+                        <div class="starter-grid" role="group" aria-label="Suggested questions">
+                            <button
+                                type="button"
+                                class="starter-card"
+                                data-prompt="Tell me about Haniff's current role at MIMOS Berhad and his Speech AI work."
+                            >
+                                <span class="starter-icon" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+                                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                                        <line x1="12" y1="19" x2="12" y2="22"></line>
+                                    </svg>
+                                </span>
+                                <span class="starter-content">
+                                    <span class="starter-title">Current Role &amp; Speech AI</span>
+                                    <span class="starter-preview">MIMOS Berhad speech-forensics pipeline &amp; local LLM work</span>
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="starter-card"
+                                data-prompt="Tell me about Haniff's research in Audio Deepfake Detection."
+                            >
+                                <span class="starter-icon" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                        <path d="M8.5 12h2l1.5-3 2 6 1.5-3h2"></path>
+                                    </svg>
+                                </span>
+                                <span class="starter-content">
+                                    <span class="starter-title">Audio Deepfake Detection</span>
+                                    <span class="starter-preview">Acoustic features, anti-spoofing CNNs &amp; ASVspoof benchmarks</span>
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="starter-card"
+                                data-prompt="How was this chatbot infrastructure and MLOps pipeline built and deployed on AWS?"
+                            >
+                                <span class="starter-icon" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="3" width="20" height="7" rx="2"></rect>
+                                        <rect x="2" y="14" width="20" height="7" rx="2"></rect>
+                                        <line x1="6" y1="6.5" x2="6.01" y2="6.5"></line>
+                                        <line x1="6" y1="17.5" x2="6.01" y2="17.5"></line>
+                                    </svg>
+                                </span>
+                                <span class="starter-content">
+                                    <span class="starter-title">Cloud &amp; MLOps Architecture</span>
+                                    <span class="starter-preview">FastAPI, ChromaDB RAG, Terraform, Ansible &amp; Prometheus</span>
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="starter-card"
+                                data-prompt="What are Haniff's technical skills, education, and security certifications?"
+                            >
+                                <span class="starter-icon" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="16 18 22 12 16 6"></polyline>
+                                        <polyline points="8 6 2 12 8 18"></polyline>
+                                    </svg>
+                                </span>
+                                <span class="starter-content">
+                                    <span class="starter-title">Skills, Education &amp; Certs</span>
+                                    <span class="starter-preview">DevOps toolchain, UTeM Computer Engineering &amp; CompTIA</span>
+                                </span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <div
+                        id="chat-messages"
+                        class="chat-messages"
+                        role="log"
+                        aria-label="Conversation messages"
+                        aria-live="polite"
+                        aria-relevant="additions"
+                    ></div>
+
+                    <div id="chat-typing-row" class="chat-message chat-message-assistant chat-typing-row" hidden>
+                        <div class="assistant-avatar" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                                <line x1="5" y1="15" x2="5" y2="9"></line>
+                                <line x1="9.5" y1="19" x2="9.5" y2="5"></line>
+                                <line x1="14.5" y1="17" x2="14.5" y2="7"></line>
+                                <line x1="19" y1="14" x2="19" y2="10"></line>
+                            </svg>
+                        </div>
+                        <div class="chat-bubble chat-bubble-thinking">
+                            <span class="signal-loader" aria-hidden="true">
+                                <span class="signal-bar"></span>
+                                <span class="signal-bar"></span>
+                                <span class="signal-bar"></span>
+                                <span class="signal-bar"></span>
+                            </span>
+                            <span class="typing-label">Searching portfolio knowledge &amp; drafting reply&hellip;</span>
                         </div>
                     </div>
                 </div>
-                <button id="clear-chat-btn" class="chat-action-btn" title="Reset Conversation" aria-label="Reset Conversation">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 6h18"></path>
-                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
-                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
-                    </svg>
-                </button>
-            </header>
+            </div>
 
-            <!-- Scrollable Message Stream -->
-            <div id="chat-messages" class="chat-messages" role="log" aria-live="polite">
-                <!-- Initial Welcome Message from Assistant -->
-                <div class="chat-message chat-message-assistant">
-                    <div class="chat-avatar" aria-hidden="true">🤖</div>
-                    <div class="chat-bubble">
-                        <p>Hi there! I am Haniff's AI assistant. Ask me anything about his <strong>Computer Engineering background</strong>, his research in <strong>Audio Deepfake Detection</strong>, or the <strong>DevOps/MLOps infrastructure</strong> powering this system.</p>
+            <div class="composer-dock">
+                <div class="composer-inner">
+                    <button
+                        type="button"
+                        id="scroll-bottom-btn"
+                        class="scroll-bottom-btn"
+                        aria-label="Jump to latest message"
+                        hidden
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <polyline points="19 12 12 19 5 12"></polyline>
+                        </svg>
+                        <span>Latest</span>
+                    </button>
+
+                    <div id="topics-drawer" class="topics-drawer" role="region" aria-label="Quick question topics" hidden>
+                        <div class="topics-drawer-header">
+                            <span class="topics-drawer-title">Quick questions</span>
+                            <button type="button" id="topics-close-btn" class="topics-close-btn" aria-label="Close quick questions">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="topics-chip-list">
+                            <button type="button" class="topic-chip" data-prompt="Tell me about Haniff's current role at MIMOS Berhad and his Speech AI work.">
+                                MIMOS Speech AI role
+                            </button>
+                            <button type="button" class="topic-chip" data-prompt="Tell me about Haniff's research in Audio Deepfake Detection.">
+                                Audio deepfake research
+                            </button>
+                            <button type="button" class="topic-chip" data-prompt="How was this chatbot infrastructure and MLOps pipeline built and deployed on AWS?">
+                                AWS &amp; MLOps architecture
+                            </button>
+                            <button type="button" class="topic-chip" data-prompt="What are Haniff's technical skills, education, and security certifications?">
+                                Skills &amp; certifications
+                            </button>
+                        </div>
                     </div>
+
+                    <form id="chat-form" class="composer-form" novalidate>
+                        <label for="chat-input" class="sr-only">Ask a question about Haniff Kamal (maximum 1000 characters)</label>
+                        <div class="composer-box">
+                            <textarea
+                                id="chat-input"
+                                class="composer-textarea"
+                                rows="1"
+                                maxlength="1000"
+                                placeholder="Ask about Haniff's Speech AI work, MLOps stack, or skills..."
+                                autocomplete="off"
+                                aria-describedby="composer-hint composer-error"
+                            ></textarea>
+
+                            <div class="composer-toolbar">
+                                <div class="composer-toolbar-left">
+                                    <button
+                                        type="button"
+                                        id="topics-toggle-btn"
+                                        class="composer-utility-btn"
+                                        aria-expanded="false"
+                                        aria-controls="topics-drawer"
+                                    >
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <line x1="8" y1="6" x2="21" y2="6"></line>
+                                            <line x1="8" y1="12" x2="21" y2="12"></line>
+                                            <line x1="8" y1="18" x2="21" y2="18"></line>
+                                            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                                            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                                            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                                        </svg>
+                                        <span>Topics</span>
+                                    </button>
+                                    <span id="char-counter" class="char-counter" hidden>0 / 1000</span>
+                                </div>
+
+                                <div class="composer-toolbar-right">
+                                    <button
+                                        type="submit"
+                                        id="chat-send-btn"
+                                        class="composer-submit-btn"
+                                        aria-label="Send message"
+                                        disabled
+                                    >
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <line x1="12" y1="19" x2="12" y2="5"></line>
+                                            <polyline points="5 12 12 5 19 12"></polyline>
+                                        </svg>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        id="chat-stop-btn"
+                                        class="composer-stop-btn"
+                                        aria-label="Stop generating response"
+                                        hidden
+                                    >
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                            <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                                        </svg>
+                                        <span>Stop</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p id="composer-error" class="composer-inline-error" role="alert" hidden></p>
+                    </form>
+
+                    <footer class="composer-footer">
+                        <p id="composer-hint">
+                            Grounded via RAG over verified portfolio records &middot;
+                            <kbd>Enter</kbd> to send, <kbd>Shift</kbd>+<kbd>Enter</kbd> for new line
+                        </p>
+                    </footer>
                 </div>
             </div>
-
-            <!-- Interactive Quick-Reply Suggestion Pills -->
-            <section class="chat-suggestions" aria-label="Prompt Suggestions">
-                <button type="button" class="suggestion-pill" data-prompt="What are Haniff's technical skills in DevOps and AI?">
-                    📋 Technical Skills
-                </button>
-                <button type="button" class="suggestion-pill" data-prompt="Tell me about Haniff's research in Audio Deepfake Detection.">
-                    🔬 Deepfake Research
-                </button>
-                <button type="button" class="suggestion-pill" data-prompt="How was this chatbot infrastructure and MLOps pipeline built?">
-                    🛠️ MLOps Architecture
-                </button>
-                <button type="button" class="suggestion-pill" data-prompt="What is Haniff's education and engineering background?">
-                    🎓 Education & Bio
-                </button>
-            </section>
-
-            <!-- Typing / Inference State Indicator -->
-            <div id="chat-typing-indicator" class="chat-typing-indicator" aria-hidden="true">
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
-                <span class="typing-text">Generating response...</span>
-            </div>
-
-            <!-- Input Form Bar -->
-            <form id="chat-form" class="chat-input-form">
-                <label for="chat-input" class="sr-only">Type your message</label>
-                <input 
-                    type="text" 
-                    id="chat-input" 
-                    class="chat-input" 
-                    placeholder="Ask about Haniff's skills, research, or projects..." 
-                    autocomplete="off" 
-                    maxlength="1000"
-                    required
-                />
-                <button type="submit" id="chat-send-btn" class="chat-send-btn" aria-label="Send Message">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="22" y1="2" x2="11" y2="13"></line>
-                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                </button>
-            </form>
-
-            <!-- Footer Meta -->
-            <footer class="chat-footer">
-                <p>Powered by local Ollama LLM • FastAPI • Docker Compose • Nginx</p>
-            </footer>
         </main>
     </div>
 
-    <script src="purify.min.js?v=2"></script>
-    <script src="marked.min.js?v=2"></script>
-    <script src="script.js?v=2"></script>
+    <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="purify.min.js?v=3"></script>
+    <script src="marked.min.js?v=3"></script>
+    <script src="script.js?v=3"></script>
 </body>
 </html>

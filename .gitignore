@@ -91,3 +91,17 @@ AGENTS.md
 .agent/
 .commandcode/
 .opencode/
+
+# Other AI harnesses' local state, prompts, and skill definitions
+.claude/
+.codex/
+.dsh/
+.gemini/
+.impeccable/
+.github/agents/
+.github/hooks/
+.github/skills/
+
+# Local design/product notes
+DESIGN.md
+PRODUCT.md
