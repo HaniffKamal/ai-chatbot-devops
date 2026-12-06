@@ -88,6 +88,72 @@ This repository operates as an **independent, embeddable AI microservice**. It i
 * **Backend `/metrics`:** FastAPI instrumented (request count, latency, status) plus a `chatbot_rag_indexed_chunks` gauge; scraped over the VPC private IP.
 * **Alerts:** provisioned from `monitoring/grafana/provisioning/alerting/rules.yaml` — backend target down, RAG index empty, host node_exporter down — delivered to Discord via a provisioned contact point and root notification policy.
 
+### 5. 📷 Verified Evidence
+
+Screenshots and a screen recording captured from the running stack. Every image below is
+from the deployed system, not a mockup.
+
+**Dashboard — all targets healthy**
+
+![Chatbot Overview dashboard with 4 targets up, RAG chunks 15, backend UP](assets/screenshots/dashboard-healthy.png)
+
+`Targets UP = 4`, `RAG Indexed Chunks = 15`, `Backend Reachable = UP`. The Host filter
+shows both `app` and `monitoring`, so the two-host split is visible in the legends.
+
+**Dashboard — app host stopping (the point of the split)**
+
+![Dashboard at 20:26 showing app metrics ending while monitoring continues](assets/screenshots/dashboard-app-stopping.png)
+
+At 20:26 the `app` series stop while `monitoring` keeps recording. A co-located
+monitoring stack would have gone dark here — that is precisely what the two-host design
+prevents.
+
+**Dashboard — app host stopped**
+
+![Dashboard showing Targets UP 2 and Backend Reachable DOWN](assets/screenshots/dashboard-app-stopped.png)
+
+`Targets UP` drops to `2` (only `prometheus` and `node-self` remain) and
+`Backend Reachable` flips to `DOWN`. The monitoring host is unaffected and keeps
+serving Grafana through its own Cloudflare Tunnel.
+
+**Dashboard — app host recovering**
+
+![Dashboard showing Targets UP back to 4 as the app starts](assets/screenshots/dashboard-app-recovering.png)
+
+After `make start`, the app's targets return and `Targets UP` recovers to `4` within one
+scrape interval.
+
+**Alert delivery — Firing**
+
+![Discord message: [FIRING:1] Backend scrape target is down critical](assets/screenshots/discord-firing.png)
+
+Two alerts fired together: `Backend scrape target is down` (critical) and
+`Host node_exporter is down` (warning). Note `Value: A=0, B=0, C=1` — the three-step
+query → reduce → threshold pipeline evaluating to a firing state. Labels include
+`host = app` and `job = backend`, and the `Source` link points at the public Grafana URL.
+
+**Alert delivery — Resolved**
+
+![Discord message: [RESOLVED] Backend scrape target is down critical](assets/screenshots/discord-resolved.png)
+
+`Value: A=1, B=1, C=0` — the inverse, confirming both transitions are delivered.
+`disableResolveMessage: false` is what makes the resolved notification appear.
+
+**CI/CD — GitHub Actions deploying over OIDC and SSM**
+
+https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/deploy.yaml
+
+<p align="center">
+  <video src="assets/videos/cicd-deploy.mp4" controls width="900"></video>
+</p>
+
+Screen recording of the full pipeline: CI runs lint, `ruff format --check`, and `pytest`,
+pushes both images to GHCR, then the CD workflow assumes an IAM role via GitHub OIDC,
+publishes a 60-second EC2 Instance Connect key, and runs `ansible-playbook deploy.yaml`
+over SSM Session Manager. No stored AWS credentials and no port 22.
+
+> The video is also available directly: [`assets/videos/cicd-deploy.mp4`](assets/videos/cicd-deploy.mp4)
+
 ---
 
 ## 🧰 Technology Stack
@@ -166,6 +232,9 @@ ai-chatbot-devops/
 │   ├── test_rate_limit.sh      # Verifies Nginx returns 429 past the burst
 │   ├── start-server.sh         # Start app or monitoring host, wait for SSM Online
 │   └── stop-server.sh          # Stop app or monitoring host (EBS data persists)
+├── assets/
+│   ├── screenshots/            # Verified dashboard + Discord alert evidence
+│   └── videos/                 # CI/CD pipeline screen recording
 ├── Makefile                    # Dev, Terraform, Ansible, monitoring shortcuts
 ├── docker-compose.yaml         # Core service definitions (Frontend, Backend, Ollama profile)
 ├── docker-compose.dev.yaml     # Local dev overrides (NVIDIA GPU runtime)
