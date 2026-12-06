@@ -4,16 +4,21 @@
 # Rendered dynamically by Terraform's templatefile() engine.
 # Do NOT edit the generated output directly; modify this template instead.
 #
-# Two groups:
-#   [chatbot]    app host      -> playbook.yaml, deploy.yaml
-#   [monitoring] monitoring host -> monitoring.yaml (also needs app_private_ip)
+# Two groups, with readable host names instead of raw instance IDs:
+#   [chatbot]    node-app        -> playbook.yaml, deploy.yaml
+#   [monitoring] node-monitoring -> monitoring.yaml (also needs app_private_ip)
+#
+# ansible_host carries the instance ID because the SSH ProxyCommand passes %h
+# to `aws ssm start-session --target`, which requires the instance ID. Using
+# ansible_host means `ansible all` and the playbook output show the name.
+# Host names must differ from group names (Ansible warns otherwise).
 # ==============================================================================
 
 [chatbot]
-${app_instance_id}
+node-app ansible_host=${app_instance_id}
 
 [monitoring]
-${monitoring_instance_id}
+node-monitoring ansible_host=${monitoring_instance_id}
 
 [chatbot:vars]
 ansible_user=${ssh_user}

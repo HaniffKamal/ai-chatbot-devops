@@ -56,7 +56,7 @@ variable "instance_type" {
 variable "root_volume_size" {
   description = "App host root EBS size in GB (EBS cannot be shrunk in place)"
   type        = number
-  default     = 8
+  default     = 16
 }
 
 variable "auto_stop_cron" {
@@ -78,7 +78,7 @@ variable "monitoring_instance_type" {
 variable "monitoring_root_volume_size" {
   description = "Monitoring host root EBS size in GB (EBS cannot be shrunk in place)"
   type        = number
-  default     = 16
+  default     = 32
 }
 
 # ------------------------------------------------------------------------------

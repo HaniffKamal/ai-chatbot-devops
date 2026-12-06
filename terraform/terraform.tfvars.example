@@ -1,11 +1,12 @@
 # ==============================================================================
-# Terraform Variables: Local Overrides
+# Terraform Variables: Local Overrides (EXAMPLE)
 # ==============================================================================
 # Copy to 'terraform.tfvars' and edit:
 #   cp terraform.tfvars.example terraform.tfvars
 #
-# Every value below already matches the default in variables.tf, so this file
-# exists to make the knobs visible, not to override anything.
+# Every value here already matches the default in variables.tf. This file makes
+# the knobs visible; it does not override anything. Keep only the values you
+# actually want to change — anything omitted falls back to variables.tf.
 # ==============================================================================
 
 # --- Project identity ---------------------------------------------------------
@@ -17,12 +18,12 @@ environment  = "prod"
 vpc_cidr           = "10.0.0.0/16"
 public_subnet_cidr = "10.0.1.0/24"
 
-# --- App host (chatbot stack) -------------------------------------------------
+# --- App host (chatbot stack, stopped nightly) --------------------------------
 instance_type    = "m7i-flex.large" # 2 vCPU, 8 GiB
 root_volume_size = 20               # GB — EBS cannot be shrunk in place
 auto_stop_cron   = "cron(0 14 * * ? *)"
 
-# --- Monitoring host (always on, excluded from auto-stop) ----------------------
+# --- Monitoring host (always on, excluded from auto-stop) ---------------------
 monitoring_instance_type    = "c7i-flex.large" # 2 vCPU, 4 GiB
 monitoring_root_volume_size = 30               # GB — Prometheus + Grafana data
 
