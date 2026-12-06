@@ -37,7 +37,7 @@ This repository operates as an **independent, embeddable AI microservice**. It i
 │ AWS VPC — public subnet + IGW    │  │                                  │
 │                                  │  │                                  │
 │ ┌──────────────────────────────┐ │  │ ┌──────────────────────────────┐ │
-│ │ EC2 m7i-flex.large — APP     │ │  │ │ EC2 t3.medium — MONITORING   │ │
+│ │ EC2 m7i-flex.large — APP     │ │  │ │ EC2 c7i-flex.large — MONITOR │ │
 │ │ SG web-sg: no CIDR ingress   │ │  │ │ SG monitoring-sg: zero       │ │
 │ │                              │ │  │ │ ingress                      │ │
 │ │  Nginx :8080 → FastAPI :8000 │◀┼──┼─┤  Prometheus :9090 (loopback) │ │
@@ -77,7 +77,7 @@ This repository operates as an **independent, embeddable AI microservice**. It i
 ### 3. ⚙️ Idempotent Infrastructure as Code (IaC)
 * **Terraform:** Official `terraform-aws-modules` for VPC, security group, IAM, Lambda, EventBridge, and EC2; direct resources only where no module fits (Cloudflare tunnel is manual/out-of-band).
 * **Ansible:** Docker Engine + Compose plugin via the pinned `geerlingguy.docker` Galaxy role; node_exporter via `prometheus.prometheus`; idempotent host directories and rendered production `.env`.
-* **Cost Optimization:** The app EC2 runs on-demand and is stopped nightly by the EventBridge + Lambda FinOps job. No NAT Gateway and no idle Elastic IP. The only standing cost is the dedicated monitoring host (`t3.medium`, ~$30/month), deliberately always-on so Grafana survives the app being stopped.
+* **Cost Optimization:** The app EC2 runs on-demand and is stopped nightly by the EventBridge + Lambda FinOps job. No NAT Gateway and no idle Elastic IP. The monitoring host is a `c7i-flex.large` (free-tier eligible), deliberately always-on so Grafana survives the app being stopped.
 * **Two-Host Split:** The app host and a dedicated monitoring host live in the same VPC. Cross-host scraping uses **security-group-to-security-group** ingress on `9100`/`8000` — no CIDR rule and no public ingress. Each host runs its own Cloudflare Tunnel connector.
 
 ### 4. 📊 Observability Stack
@@ -340,7 +340,7 @@ Prometheus + Grafana run as a separate Compose project in `/opt/monitoring`;
 node_exporter is installed on the host by the Ansible role, and Ansible renders
 the host's private IP into `prometheus.yaml` at deploy time. Prometheus scrapes
 `node_exporter` (`:9100`) and the backend (`/metrics` on `:8000`) over that
-private IP; the backend port is VPC-only because the SG has zero ingress.
+private IP; the backend port is reachable only from the monitoring host's security group (SG-to-SG rule, no CIDR).
 
 ```bash
 cd ansible
@@ -356,7 +356,7 @@ Access:
 - **Prometheus:** SSM port forwarding only — never exposed through the tunnel.
 
 The monitoring host's tunnel maps `grafana.haniffkamal.my` to `http://grafana:3000`
-on the monitoring Compose network. The Security Group keeps zero ingress.
+on the monitoring Compose network. Neither Security Group admits a CIDR in ingress.
 
 > Two independent gates: Cloudflare Access verifies your email before the request
 > reaches AWS, then Grafana asks for the admin password. Access is configured in
@@ -386,7 +386,7 @@ aws ssm put-parameter --name /chatbot/grafana-admin-password \
 Shortcut: `make grafana` and `make prometheus` run the port-forward commands for you —
 they target the **monitoring host**, not the app host.
 
-The monitoring stack lives on its own `t3.medium` so it stays up while the app host is
+The monitoring stack lives on its own `c7i-flex.large` so it stays up while the app host is
 stopped (`make stop`, or the nightly Lambda). `make stop-monitoring` stops it too.
 
 ### 4. Automated CI/CD (GitHub Actions)
