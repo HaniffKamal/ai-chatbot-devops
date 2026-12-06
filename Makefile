@@ -16,7 +16,8 @@ COMPOSE_DEV := docker compose -f docker-compose.yaml -f docker-compose.dev.yaml
 .DEFAULT_GOAL := help
 
 .PHONY: help up down logs test fmt tf-init tf-plan tf-apply tf-destroy tf-output \
-	start stop start-monitoring stop-monitoring setup deploy monitoring grafana prometheus
+	start stop start-monitoring stop-monitoring setup deploy monitoring \
+	shell shell-monitoring grafana prometheus
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -79,6 +80,14 @@ monitoring: ## Deploy Prometheus + Grafana + tunnel on the monitoring host
 	cd ansible && ansible-playbook monitoring.yaml
 
 # --- Access -------------------------------------------------------------------
+
+shell: ## SSM shell on the APP host
+	@aws ssm start-session --target "$$(terraform -chdir=terraform output -raw ec2_instance_id)" \
+	  --region "$$(terraform -chdir=terraform output -raw aws_region)"
+
+shell-monitoring: ## SSM shell on the MONITORING host
+	@aws ssm start-session --target "$$(terraform -chdir=terraform output -raw monitoring_instance_id)" \
+	  --region "$$(terraform -chdir=terraform output -raw aws_region)"
 
 grafana: ## Port-forward Grafana (monitoring host) to http://localhost:3000
 	@aws ssm start-session --target "$$(terraform -chdir=terraform output -raw monitoring_instance_id)" \

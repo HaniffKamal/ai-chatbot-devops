@@ -86,3 +86,41 @@ module "ec2" {
     Name = "${var.project_name}-ec2"
   }
 }
+
+module "monitoring_ec2" {
+  source  = "terraform-aws-modules/ec2-instance/aws"
+  version = "~> 6.4"
+
+  name          = "${var.project_name}-monitoring"
+  ami           = data.aws_ami.ubuntu.id
+  instance_type = var.monitoring_instance_type
+
+  key_name               = aws_key_pair.ansible.key_name
+  subnet_id              = module.vpc.public_subnets[0]
+  vpc_security_group_ids = [module.monitoring_sg.id]
+  iam_instance_profile   = module.ec2_ssm_role.instance_profile_name
+
+  associate_public_ip_address = true
+
+  create_security_group       = false
+  create_iam_instance_profile = false
+  create_eip                  = false
+
+  # Conflicts with root_block_device.tags when true
+  enable_volume_tags = false
+
+  root_block_device = {
+    volume_type           = "gp3"
+    size                  = var.monitoring_root_volume_size
+    delete_on_termination = true
+    encrypted             = true
+    tags                  = { Name = "${var.project_name}-monitoring-root-volume" }
+  }
+
+  # Same bootstrap as the app host: enable the SSM agent only.
+  user_data = file("${path.module}/userdata.sh")
+
+  tags = {
+    Name = "${var.project_name}-monitoring"
+  }
+}

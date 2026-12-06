@@ -25,14 +25,20 @@ scrape_configs:
   - job_name: node
     static_configs:
       - targets: ["{{ app_private_ip }}:9100"]
+        labels:
+          host: app
 
   # node_exporter on this monitoring host
   - job_name: node-self
     static_configs:
       - targets: ["{{ ansible_facts['default_ipv4']['address'] }}:9100"]
+        labels:
+          host: monitoring
 
   # FastAPI /metrics on the app host
   - job_name: backend
     metrics_path: /metrics
     static_configs:
       - targets: ["{{ app_private_ip }}:8000"]
+        labels:
+          host: app

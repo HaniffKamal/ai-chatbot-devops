@@ -29,18 +29,44 @@
     aws_region: "ap-southeast-1"
 
   roles:
-    # Docker Engine + Compose plugin (geerlingguy.docker v8.0.1). The monitoring
-    # host is a separate instance and does not get playbook.yaml, so the role
-    # has to run here too. Idempotent: a re-run reports changed=0.
-    - role: geerlingguy.docker
-      vars:
-        docker_users:
-          - ubuntu
     - role: prometheus.prometheus.node_exporter
       vars:
         node_exporter_version: "1.12.1"
 
   tasks:
+    # --------------------------------------------------------------------------
+    # 1. Base Utilities + apt cache
+    #    Must run before the Docker role: the role installs packages straight
+    #    away and fails if the index is stale or a mirror was briefly unavailable.
+    #    playbook.yaml does the same on the app host.
+    # --------------------------------------------------------------------------
+    - name: Install base utilities
+      apt:
+        update_cache: true
+        cache_valid_time: 3600
+        name:
+          - curl
+          - git
+          - pigz
+        state: present
+      register: base_packages
+      until: base_packages is succeeded
+      retries: 5
+      delay: 10
+
+    # --------------------------------------------------------------------------
+    # 2. Docker Engine + Compose plugin (geerlingguy.docker v8.0.1)
+    #    The monitoring host is a separate instance and does not get
+    #    playbook.yaml, so the role runs here too. Idempotent: a re-run is
+    #    changed=0.
+    # --------------------------------------------------------------------------
+    - name: Install Docker Engine and Compose plugin
+      include_role:
+        name: geerlingguy.docker
+      vars:
+        docker_users:
+          - ubuntu
+
     - name: Read Grafana admin password from SSM
       set_fact:
         grafana_admin_password: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ grafana_admin_password_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
@@ -112,6 +138,7 @@
         owner: ubuntu
         group: ubuntu
         mode: "0644"
+      register: grafana_provisioning
 
     - name: Copy Compose specification
       copy:
@@ -128,6 +155,7 @@
         owner: ubuntu
         group: ubuntu
         mode: "0644"
+      register: prometheus_config
 
     - name: Render the monitoring tunnel token env file
       ansible.builtin.copy:
@@ -155,6 +183,16 @@
         state: present
         pull: policy
 
+    # Grafana reads provisioning files only at startup, and a bind-mount change
+    # alone does not make Compose recreate the container.
+    - name: Restart Grafana to load provisioning changes
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_directory }}"
+        services:
+          - grafana
+        state: restarted
+      when: grafana_provisioning.changed
+
     - name: Wait for Prometheus readiness
       uri:
         url: "http://127.0.0.1:9090/-/ready"
@@ -163,6 +201,15 @@
       retries: 20
       delay: 3
       until: prometheus_ready.status == 200
+
+    # Bind-mounted files are invisible to Compose, so a changed prometheus.yaml
+    # only takes effect on reload or container recreation.
+    - name: Reload Prometheus configuration
+      uri:
+        url: "http://127.0.0.1:9090/-/reload"
+        method: POST
+        status_code: [200]
+      when: prometheus_config.changed
 
     - name: Wait for Grafana health
       uri:

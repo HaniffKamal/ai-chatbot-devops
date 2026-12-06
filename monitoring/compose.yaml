@@ -18,6 +18,9 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.size=5GB
+      # Enables POST /-/reload so Ansible can apply a changed prometheus.yaml
+      # without recreating the container (bind mounts are not detected).
+      - --web.enable-lifecycle
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
