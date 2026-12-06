@@ -12,19 +12,19 @@
 An enterprise-grade, containerized AI Chatbot Microservice featuring **Retrieval-Augmented Generation (RAG)**, dual-engine LLM inference (Local Ollama GPU / Cloud Groq fallback), and a complete DevOps/MLOps delivery pipeline.
 
 ### Architectural Model: Decoupled Microservice
-This repository operates as an **independent, embeddable AI microservice**. It is designed to cleanly integrate with external frontends—specifically powering the interactive chatbot assistant on the master developer portfolio ([`haniffkamal.my`](https://haniffkamal.my)), which is hosted separately 24/7 on Cloudflare Pages.
+This repository operates as an **independent, embeddable AI microservice**. The chat widget is served by this stack and can be embedded in any external frontend via an `<iframe>`; the public entry point is `chatbot.haniffkamal.my`. Keeping the API separate from the consuming site means either can be deployed, restarted or rebuilt without touching the other.
 
 ---
 
 ## 🏛️ System Architecture
 
 ```
-   [ Master Portfolio: haniffkamal.my ]        [ Localhost / Direct Client ]
-     (Hosted 24/7 on Cloudflare Pages)          (Standalone Web Client UI)
-                    │                                        │
-                    └───────────────────┬────────────────────┘
-                                        │ HTTPS / REST API
-                                        ▼
+        [ Any embedding site ]              [ Direct browser / local client ]
+        (iframe → chatbot host)              (opens the public hostname)
+                     │                                        │
+                     └───────────────────┬────────────────────┘
+                                         │ HTTPS / REST API
+                                         ▼
         ┌───────────────────────────────────────────────────────┐
         │                   CLOUDFLARE EDGE                     │
         │  • chatbot.haniffkamal.my  → tunnel A                 │
@@ -145,17 +145,15 @@ query → reduce → threshold pipeline evaluating to a firing state. Labels inc
 
 https://github.com/HaniffKamal/ai-chatbot-devops/actions/workflows/deploy.yaml
 
-Screen recording of the full pipeline (1280×720, 65 s): CI runs lint, `ruff format --check`,
-and `pytest`, pushes both images to GHCR, then the CD workflow assumes an IAM role via
-GitHub OIDC, publishes a 60-second EC2 Instance Connect key, and runs
-`ansible-playbook deploy.yaml` over SSM Session Manager. No stored AWS credentials and
-no port 22.
+![CI then CD: lint, format check, pytest, GHCR push, then OIDC role assumption, ephemeral SSH key, Ansible over SSM](assets/videos/cicd-deploy.gif)
 
-> GitHub does not render repo-relative videos inline (it shows "we can't show files that
-> are this big right now" for binaries). Download it:
-> [`assets/videos/cicd-deploy.mp4`](assets/videos/cicd-deploy.mp4) (3.7 MB).
-> To embed it inline, drag the MP4 into a GitHub issue comment once and paste the
-> generated `user-attachments` URL here.
+CI runs lint, `ruff format --check`, and `pytest`, pushes both images to GHCR, then the CD
+workflow assumes an IAM role via GitHub OIDC, publishes a 60-second EC2 Instance Connect
+key, and runs `ansible-playbook deploy.yaml` over SSM Session Manager. No stored AWS
+credentials and no port 22.
+
+> Full-quality recording (1280×720, 65 s, with the GitHub UI animation):
+> [`assets/videos/cicd-deploy.mp4`](assets/videos/cicd-deploy.mp4) — 3.7 MB, downloadable.
 
 ---
 
@@ -478,7 +476,8 @@ One-time CD setup: `terraform apply` creates the OIDC role and `/chatbot/instanc
 
 **Haniff Kamal**
 * Focus: DevOps, Cloud Infrastructure & MLOps Engineering
-* Portfolio: [haniffkamal.my](https://haniffkamal.my)
+* GitHub: [github.com/HaniffKamal](https://github.com/HaniffKamal)
+* LinkedIn: [linkedin.com/in/haniff-kamal](https://www.linkedin.com/in/haniff-kamal)
 
 ---
 

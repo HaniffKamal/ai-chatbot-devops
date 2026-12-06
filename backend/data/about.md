@@ -6,7 +6,8 @@
 - **Previous role:** IT & System Support Intern at Himex Sdn Bhd (July – September 2024)
 - **Focus areas:** AI/ML Engineering, MLOps, DevOps, LLM integration and RAG, speech AI
 - **Location:** Seri Kembangan, Selangor, Malaysia
-- **Portfolio Website:** [haniffkamal.my](https://haniffkamal.my) (Hosted 24/7 on Cloudflare Pages)
+- **Portfolio website:** in progress (not yet published)
+- **Live demo:** [chatbot.haniffkamal.my](https://chatbot.haniffkamal.my) — this chatbot, running in production
 - **GitHub:** [github.com/HaniffKamal](https://github.com/HaniffKamal)
 - **LinkedIn:** [linkedin.com/in/haniff-kamal](https://www.linkedin.com/in/haniff-kamal)
 

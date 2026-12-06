@@ -2,9 +2,9 @@
 
 ## AI Chatbot & MLOps Infrastructure Platform (`ai-chatbot-devops`)
 - **Repository:** `github.com/HaniffKamal/ai-chatbot-devops`
-- **Architecture Overview:** An independent, on-demand AI microservice designed to power an interactive chat assistant embedded on Haniff's master portfolio website (`haniffkamal.my`).
+- **Architecture Overview:** An independent, on-demand AI microservice serving an embeddable chat widget. It ships its own web client and can be dropped into any external site as an iframe.
 - **Decoupled System Boundary:**
-  - The master portfolio frontend is statically hosted 24/7 on Cloudflare Pages for maximum uptime and zero hosting costs.
+  - The chat client and API live in this repository; the public entry point is `chatbot.haniffkamal.my`.
   - This microservice is hosted on an on-demand AWS EC2 instance (`m7i-flex.large`) and runs a local inference and RAG pipeline.
 - **Key Architectural Components:**
   1. **Nginx Reverse Proxy:** Serves the frontend chat widget and proxies `/api/` traffic to the backend with hardened security headers and CORS controls.

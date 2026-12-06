@@ -6,7 +6,7 @@
 - **Location:** Seri Kembangan, Selangor, Malaysia
 - **GitHub:** github.com/HaniffKamal
 - **LinkedIn:** linkedin.com/in/haniff-kamal
-- **Portfolio:** haniffkamal.my
+- **Live project:** chatbot.haniffkamal.my
 
 ## Professional Summary
 Research Officer specializing in AI/ML Engineering, MLOps, and DevOps. Builds speech and language systems using pretrained models, local LLMs, and FastAPI. Experience spans automated model benchmarking, large-scale audio data pipelines, GPU Docker Compose delivery on Linux, and AWS CI/CD automation.
