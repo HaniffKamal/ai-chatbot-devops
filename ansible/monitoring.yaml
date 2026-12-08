@@ -81,31 +81,15 @@
       no_log: true
 
     - name: Create monitoring directory
-      ansible.builtin.file:
+      file:
         path: "{{ monitoring_directory }}"
         state: directory
         owner: ubuntu
         group: ubuntu
         mode: "0755"
 
-    - name: Create dashboards directory
-      ansible.builtin.file:
-        path: "{{ monitoring_directory }}/dashboards"
-        state: directory
-        owner: ubuntu
-        group: ubuntu
-        mode: "0755"
-
-    - name: Copy dashboard JSON files
-      ansible.builtin.copy:
-        src: "../monitoring/dashboards/"
-        dest: "{{ monitoring_directory }}/dashboards/"
-        owner: ubuntu
-        group: ubuntu
-        mode: "0644"
-
     - name: Create Grafana provisioning directory
-      ansible.builtin.file:
+      file:
         path: "{{ monitoring_directory }}/grafana/provisioning/alerting"
         state: directory
         owner: ubuntu
@@ -113,7 +97,7 @@
         mode: "0755"
 
     - name: Copy Grafana alert rules
-      ansible.builtin.copy:
+      copy:
         src: "../monitoring/grafana/provisioning/alerting/"
         dest: "{{ monitoring_directory }}/grafana/provisioning/alerting/"
         owner: ubuntu
@@ -139,7 +123,7 @@
       register: prometheus_config
 
     - name: Render the monitoring tunnel token env file
-      ansible.builtin.copy:
+      copy:
         content: "TUNNEL_TOKEN={{ monitoring_tunnel_token }}\n"
         dest: "{{ monitoring_directory }}/cloudflared.env"
         owner: ubuntu
@@ -148,7 +132,7 @@
       no_log: true
 
     - name: Render the monitoring environment file (Grafana password, Discord webhook)
-      ansible.builtin.copy:
+      copy:
         content: |
           GRAFANA_ADMIN_PASSWORD={{ grafana_admin_password }}
           DISCORD_WEBHOOK_URL={{ discord_webhook_url }}

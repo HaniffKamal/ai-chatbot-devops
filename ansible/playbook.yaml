@@ -26,6 +26,10 @@
   tasks:
     # --------------------------------------------------------------------------
     # 1. Base Utilities
+    #    pigz is a docker-ce dependency from the Ubuntu mirror. Installing it
+    #    here, with retries, stops a brief mirror 503 from failing the Docker
+    #    role, which installs packages without retrying. monitoring.yaml does
+    #    the same.
     # --------------------------------------------------------------------------
     - name: Install base utilities
       apt:
@@ -35,6 +39,7 @@
           - curl
           - git
           - htop
+          - pigz
         state: present
       register: base_packages
       until: base_packages is succeeded
