@@ -17,14 +17,8 @@
 
   vars:
     monitoring_directory: "/opt/monitoring"
-    # Grafana admin password is read from SSM on the controller (same pattern as
-    # deploy.yaml) so no secret lives in Git or on disk. Set it with:
-    #   aws ssm put-parameter --name /chatbot/grafana-admin-password \
-    #     --type SecureString --value '<PASSWORD>' --overwrite
     grafana_admin_password_ssm_parameter: "/chatbot/grafana-admin-password"
-    # Discord incoming-webhook URL for alert delivery (SecureString).
     discord_webhook_ssm_parameter: "/chatbot/discord-webhook-url"
-    # Second, dedicated tunnel: grafana.haniffkamal.my -> grafana:3000.
     monitoring_tunnel_token_ssm_parameter: "/chatbot/monitoring-tunnel-token"
     aws_region: "ap-southeast-1"
 
@@ -67,36 +61,23 @@
         docker_users:
           - ubuntu
 
-    - name: Read Grafana admin password from SSM
+    # --------------------------------------------------------------------------
+    # 3. Secrets (SSM SecureString, read on the controller)
+    # --------------------------------------------------------------------------
+    - name: Read monitoring secrets from SSM Parameter Store
       set_fact:
         grafana_admin_password: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ grafana_admin_password_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
-      run_once: true
-      no_log: true
-
-    - name: Read Discord webhook URL from SSM
-      set_fact:
         discord_webhook_url: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ discord_webhook_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
-      run_once: true
-      no_log: true
-
-    - name: Read monitoring tunnel token from SSM
-      set_fact:
         monitoring_tunnel_token: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ monitoring_tunnel_token_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
       run_once: true
       no_log: true
 
-    - name: Validate the Discord webhook URL
+    - name: Validate the Discord webhook URL and monitoring tunnel token
       assert:
         that:
           - discord_webhook_url.startswith('https://discord.com/api/webhooks/')
-        fail_msg: "{{ discord_webhook_ssm_parameter }} must hold a Discord incoming webhook URL"
-      no_log: true
-
-    - name: Validate the monitoring tunnel token
-      assert:
-        that:
           - monitoring_tunnel_token | length > 20
-        fail_msg: "{{ monitoring_tunnel_token_ssm_parameter }} must hold the monitoring tunnel token"
+        fail_msg: "Invalid secrets in SSM: {{ discord_webhook_ssm_parameter }} must be a Discord webhook URL, {{ monitoring_tunnel_token_ssm_parameter }} must be the tunnel token"
       no_log: true
 
     - name: Create monitoring directory
@@ -177,6 +158,9 @@
         mode: "0600"
       no_log: true
 
+    # --------------------------------------------------------------------------
+    # 4. Start the stack and apply config changes
+    # --------------------------------------------------------------------------
     - name: Start monitoring stack
       community.docker.docker_compose_v2:
         project_src: "{{ monitoring_directory }}"
@@ -220,6 +204,9 @@
       delay: 5
       until: grafana_health.status == 200
 
+    # --------------------------------------------------------------------------
+    # 5. Grafana API: datasource + dashboards (admin basic auth on every call)
+    # --------------------------------------------------------------------------
     # Datasource must exist before the dashboard is imported: the JSON pins
     # uid "prometheus", which this task guarantees.
     # Grafana 13 removed the numeric-id routes (PUT /api/datasources/<id> -> 404),
