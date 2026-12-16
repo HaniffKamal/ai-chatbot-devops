@@ -3,7 +3,8 @@
 # ==============================================================================
 # Architecture Guardrails:
 #   1. Registry Images: Pulls pre-built backend and frontend images from GHCR
-#      (no on-host build, so the server never needs the source tree).
+#      (no on-host build, so the server never needs the source tree), pinned
+#      to the immutable commit SHA via IMAGE_TAG (never :latest).
 #   2. Cloud API Primary: Uses Groq Cloud API (openai/gpt-oss-20b) for sub-second
 #      low latency on CPU-only AWS EC2 instances, saving ~5GB RAM and 100% CPU.
 #   3. Lightweight Stack: Runs only FastAPI Backend and Nginx Frontend (no Ollama).
@@ -11,12 +12,12 @@
 #   5. High Availability: unless-stopped restart policies on all containers.
 #
 # Usage:
-#   docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d
+#   IMAGE_TAG=<commit-sha> docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d
 # ==============================================================================
 
 services:
   backend:
-    image: ghcr.io/haniffkamal/chatbot:latest
+    image: ghcr.io/haniffkamal/chatbot:${IMAGE_TAG:?IMAGE_TAG is required}
     pull_policy: always
     restart: unless-stopped
     # Prometheus (monitoring stack) scrapes /metrics over the VPC private IP.
@@ -30,7 +31,7 @@ services:
           memory: 2048M
 
   frontend:
-    image: ghcr.io/haniffkamal/chatbot-frontend:latest
+    image: ghcr.io/haniffkamal/chatbot-frontend:${IMAGE_TAG:?IMAGE_TAG is required}
     pull_policy: always
     restart: unless-stopped
     # Loopback only: used by the Ansible /health gate. Public traffic arrives

@@ -4,12 +4,10 @@
 # Architecture & DevOps Guardrails:
 #   1. Quality Gate: Runs ruff lint, ruff format check, and the pytest suite with
 #      coverage on every repository change (AGENTS.md RULE 5.1 / RULE 5.2).
-#   2. Smart Path Filtering: Detects file changes using dorny/paths-filter@v4 (Node 24).
-#      Only the affected container image is built and published.
-#   3. Zero Manual Secrets: Uses native GITHUB_TOKEN to authenticate with GHCR.
-#   4. Immutable Releases: Every build is tagged :latest and :<commit-sha>, so a
-#      rollback is a matter of pinning the previous SHA in Compose.
-#   5. High-Speed Layer Caching: Utilizes GitHub Actions cache (type=gha) with
+#   2. Zero Manual Secrets: Uses native GITHUB_TOKEN to authenticate with GHCR.
+#   3. Immutable Releases: Every main build tags both images :latest and :<commit-sha>;
+#      CD deploys the immutable :<sha>, so prod never picks up unreleased code.
+#   4. High-Speed Layer Caching: Utilizes GitHub Actions cache (type=gha) with
 #      per-image scopes to accelerate builds.
 # ==============================================================================
 
@@ -42,32 +40,7 @@ permissions:
 
 jobs:
   # ----------------------------------------------------------------------------
-  # Job 1: Detect File Changes (Smart Path Filtering)
-  # ----------------------------------------------------------------------------
-  changes:
-    name: Detect Changed Components
-    runs-on: ubuntu-latest
-    outputs:
-      backend: ${{ steps.filter.outputs.backend }}
-      frontend: ${{ steps.filter.outputs.frontend }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Check for changed components
-        uses: dorny/paths-filter@v4
-        id: filter
-        with:
-          filters: |
-            backend:
-              - 'backend/**'
-              - '.github/workflows/ci.yaml'
-            frontend:
-              - 'frontend/**'
-              - '.github/workflows/ci.yaml'
-
-  # ----------------------------------------------------------------------------
-  # Job 2: Automated Testing & Verification Gate (Always Runs on Code Changes)
+  # Job 1: Automated Testing & Verification Gate (Always Runs on Code Changes)
   # ----------------------------------------------------------------------------
   test:
     name: Run Unit & Integration Tests
@@ -109,11 +82,11 @@ jobs:
           pytest -v --tb=short --cov=app --cov-report=term-missing --cov-fail-under=75
 
   # ----------------------------------------------------------------------------
-  # Job 3: Build & Push Container Images to GHCR (Selective Execution)
+  # Job 2: Build & Push Container Images to GHCR
   # ----------------------------------------------------------------------------
   build-and-push:
     name: Build & Push Images to GHCR
-    needs: [test, changes]
+    needs: [test]
     runs-on: ubuntu-latest
     if: |
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
@@ -134,7 +107,6 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push backend image
-        if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
         uses: docker/build-push-action@v7
         with:
           context: ./backend
@@ -148,7 +120,6 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
 
       - name: Build and push frontend image
-        if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
         uses: docker/build-push-action@v7
         with:
           context: ./frontend

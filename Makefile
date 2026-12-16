@@ -12,6 +12,7 @@
 
 SHELL := /bin/bash
 COMPOSE_DEV := docker compose -f docker-compose.yaml -f docker-compose.dev.yaml
+IMAGE_TAG ?= $(shell git rev-parse HEAD)
 
 .DEFAULT_GOAL := help
 
@@ -73,8 +74,8 @@ stop-monitoring: ## Stop the MONITORING host (Grafana goes offline)
 setup: ## First-time app host setup (Docker, directories)
 	cd ansible && ansible-playbook playbook.yaml
 
-deploy: ## Deploy the app (secrets, images, restart, health gate)
-	cd ansible && ansible-playbook deploy.yaml
+deploy: ## Deploy the app at IMAGE_TAG (default: current HEAD SHA)
+	cd ansible && ansible-playbook deploy.yaml -e image_tag=$(IMAGE_TAG)
 
 monitoring: ## Deploy Prometheus + Grafana + tunnel on the monitoring host
 	cd ansible && ansible-playbook monitoring.yaml

@@ -39,6 +39,14 @@
         fail_msg: "Missing secrets in SSM: {{ groq_api_key_ssm_parameter }}, {{ tunnel_token_ssm_parameter }}"
       no_log: true
 
+    - name: Validate the immutable image tag
+      assert:
+        that:
+          - image_tag is defined
+          - image_tag | length > 0
+          - image_tag != "latest"
+        fail_msg: "Pass the CI image tag: -e image_tag=<commit-sha> (never :latest)"
+
 
     # --------------------------------------------------------------------------
     # 2. File Synchronization & Configuration

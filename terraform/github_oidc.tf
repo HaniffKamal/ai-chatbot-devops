@@ -1,5 +1,6 @@
 # ==============================================================================
-# GitHub Actions CD: OIDC provider, deploy role, and instance-id parameter
+# GitHub Actions CD: deploy role and instance-id parameter (the account's
+# shared OIDC provider is owned by the ../devops stack and only looked up here)
 # ==============================================================================
 # Security Guardrails:
 #   1. No static AWS keys: the workflow exchanges a short-lived GitHub OIDC
@@ -12,16 +13,11 @@
 
 data "aws_caller_identity" "current" {}
 
-module "github_oidc" {
-  source  = "terraform-aws-modules/iam/aws//modules/iam-oidc-provider"
-  version = "~> 6.11"
-
-  url            = "https://token.actions.githubusercontent.com"
-  client_id_list = ["sts.amazonaws.com"]
-
-  tags = {
-    Name = "${var.project_name}-github-oidc"
-  }
+# AWS allows one OIDC provider per URL per account, and the ../devops stack
+# already owns this one. Look it up instead of creating a duplicate: plan fails
+# here, with a clear error, if that stack is ever destroyed.
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
 }
 
 module "github_deploy_role" {
@@ -83,9 +79,9 @@ module "github_deploy_role" {
     Name = "${var.project_name}-github-deploy"
   }
 
-  # The module builds the trust-policy ARN from the provider URL; it does not
-  # reference the provider resource, so make the dependency explicit.
-  depends_on = [module.github_oidc]
+  # The module builds the trust-policy ARN from the provider URL, not from the
+  # data source, so make the dependency explicit.
+  depends_on = [data.aws_iam_openid_connect_provider.github]
 }
 
 # The CI runner cannot see the locally-rendered inventory.ini, so publish the

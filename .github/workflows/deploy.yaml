@@ -9,7 +9,8 @@
 #   3. Generate an ephemeral SSH key and push it with EC2 Instance Connect
 #      (valid 60 seconds — pushed immediately before the playbook).
 #   4. Generate ansible/inventory.ini (gitignored) and deploy with Ansible
-#      over SSM; the playbook gates on /health + rag_indexed_chunks > 0.
+#      over SSM, pinning both images to the commit SHA CI built; the playbook
+#      gates on /health + rag_indexed_chunks > 0.
 # ==============================================================================
 
 name: CD - Deploy to EC2
@@ -106,7 +107,9 @@ jobs:
 
       - name: Deploy
         working-directory: ansible
-        run: ../.venv-ansible/bin/ansible-playbook deploy.yaml
+        env:
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: ../.venv-ansible/bin/ansible-playbook deploy.yaml -e image_tag="$IMAGE_TAG"
 
       - name: Remove the ephemeral key
         if: always()
