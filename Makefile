@@ -13,10 +13,12 @@
 SHELL := /bin/bash
 COMPOSE_DEV := docker compose -f docker-compose.yaml -f docker-compose.dev.yaml
 IMAGE_TAG ?= $(shell git rev-parse HEAD)
+# The ../devops stack owns the account's GitHub OIDC provider; this stack only looks it up.
+DEVOPS_TF ?= ../devops/terraform
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down logs test fmt tf-init tf-plan tf-apply tf-destroy tf-output \
+.PHONY: help up down logs test fmt tf-init tf-plan tf-apply tf-apply-all tf-destroy tf-output \
 	start stop start-monitoring stop-monitoring setup deploy monitoring resize \
 	shell shell-monitoring grafana prometheus
 
@@ -49,6 +51,10 @@ tf-plan: ## Terraform plan
 	terraform -chdir=terraform plan
 
 tf-apply: ## Terraform apply
+	terraform -chdir=terraform apply
+
+tf-apply-all: ## Apply ../devops first (owns the GitHub OIDC provider), then this stack
+	terraform -chdir=$(DEVOPS_TF) apply
 	terraform -chdir=terraform apply
 
 tf-destroy: ## Destroy ALL Terraform resources (deletes both EC2 + EBS data)
