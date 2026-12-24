@@ -739,7 +739,7 @@ concurrent requests at `http://localhost/api/chat` to show Nginx answering HTTP 
 | `make tf-destroy` | Destroy all Terraform resources (prompts; deletes both EC2 + EBS data) |
 | `make start` / `make stop` | Start the **app** host and wait for SSM Online / stop it (EBS data persists) |
 | `make start-monitoring` / `make stop-monitoring` | Start/stop the **monitoring** host |
-| `make setup` / `make deploy` | First-time app host setup; release the images for `IMAGE_TAG` (default: the current `HEAD` commit) |
+| `make setup` / `make deploy` | First-time app host setup; release the images for `IMAGE_TAG` (default: the last successful CI build) |
 | `make monitoring` | Prometheus + Grafana + tunnel on the **monitoring** host |
 | `make resize` | Grow root partition + filesystem to the EBS size (both hosts) |
 | `make grafana` / `make prometheus` | SSM port-forward the UIs (monitoring host) to localhost |
@@ -822,7 +822,7 @@ ansible-galaxy role install geerlingguy.docker,8.0.1
 ansible-galaxy collection install 'community.docker:==5.4.0' 'prometheus.prometheus:==0.30.2'
 
 ansible-playbook playbook.yaml                                     # app host: node_exporter, Docker, directories
-ansible-playbook deploy.yaml -e image_tag="$(git rev-parse HEAD)"  # app release: the images CI built for this commit
+ansible-playbook deploy.yaml -e image_tag=<commit-sha>  # app release: a commit CI built images for
 ansible-playbook monitoring.yaml                                   # monitoring host: Prometheus, Grafana, tunnel B
 ```
 

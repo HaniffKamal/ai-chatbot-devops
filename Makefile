@@ -12,7 +12,8 @@
 
 SHELL := /bin/bash
 COMPOSE_DEV := docker compose -f docker-compose.yaml -f docker-compose.dev.yaml
-IMAGE_TAG ?= $(shell git rev-parse HEAD)
+# Last commit CI built images for. HEAD may have none: CI skips docs-only commits.
+IMAGE_TAG ?= $(shell gh run list --workflow ci.yaml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha')
 # The ../devops stack owns the account's GitHub OIDC provider; this stack only looks it up.
 DEVOPS_TF ?= ../devops/terraform
 
@@ -80,7 +81,7 @@ stop-monitoring: ## Stop the MONITORING host (Grafana goes offline)
 setup: ## First-time app host setup (Docker, directories)
 	cd ansible && ansible-playbook playbook.yaml
 
-deploy: ## Deploy the app at IMAGE_TAG (default: current HEAD SHA)
+deploy: ## Deploy the app at IMAGE_TAG (default: last successful CI build)
 	cd ansible && ansible-playbook deploy.yaml -e image_tag=$(IMAGE_TAG)
 
 monitoring: ## Deploy Prometheus + Grafana + tunnel on the monitoring host
