@@ -26,6 +26,8 @@
       set_fact:
         groq_api_key: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ groq_api_key_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
         cloudflare_tunnel_token: "{{ lookup('pipe', 'aws ssm get-parameter --name ' ~ tunnel_token_ssm_parameter ~ ' --with-decryption --query Parameter.Value --output text --region ' ~ aws_region) }}"
+      # Skipped when the inventory already provides the secrets (Ansible Vault)
+      when: groq_api_key is not defined
       run_once: true
       no_log: true
 
