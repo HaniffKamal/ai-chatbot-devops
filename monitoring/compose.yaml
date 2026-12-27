@@ -44,9 +44,11 @@ services:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
       # Expanded by Grafana's provisioning loader into contact-points.yaml.
-      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:?set DISCORD_WEBHOOK_URL}
+      # Empty when alerting is not used; monitoring.yaml then skips the alert files.
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
       # Without this Grafana builds notification links against localhost:3000.
-      GF_SERVER_ROOT_URL: https://grafana.haniffkamal.my/
+      # Empty or unset (AWS) uses the default; other environments override it.
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-https://grafana.haniffkamal.my/}
     volumes:
       - grafana-data:/var/lib/grafana
       # Alert rules live in Git; Grafana reads them on startup.
@@ -55,7 +57,8 @@ services:
       resources:
         limits:
           cpus: "0.50"
-          memory: 512M
+          # 512M made Grafana 13 re-read its files from disk constantly and time out.
+          memory: 1G
 
   # This host's own tunnel connector: grafana.haniffkamal.my -> grafana:3000.
   # A separate tunnel from the app host, so either can be down independently.
